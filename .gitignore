@@ -1,11 +1,10 @@
-# Dependencies
-node_modules/
+# Cargo build output
+/target/
 
-# TypeScript build output
+# Local artifacts from pre-Rust checkouts
+node_modules/
 dist/
 *.tsbuildinfo
-
-# Test coverage
 coverage/
 
 # Logs

@@ -3,19 +3,19 @@
 **Codename:** cuddly-coral
 **Author:** Philip A Senger
 **Status:** In Development
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ---
 
 ## Problem
 
-Obsidian vault markdown files need consistent quality enforcement: lint rules, typed front matter schemas, and rendered diagrams. Doing this manually is error-prone and tedious. Doing it via a locally-installed Node.js toolchain exposes the laptop to supply-chain risk from dozens of transitive dependencies and a Chromium browser process.
+Obsidian vault markdown files need consistent quality enforcement: lint rules, typed front matter schemas, and rendered diagrams. Doing this manually is error-prone and tedious.
 
 ---
 
 ## Solution
 
-A Model Context Protocol (MCP) server packaged in Docker that Claude Code can call as a tool. The server processes markdown content sent as strings and returns results — it never mounts the vault filesystem. Docker provides full isolation; Claude Code owns all disk I/O.
+A Rust Model Context Protocol (MCP) server that Claude Code can launch directly or in Docker. Tool calls process content as strings. Claude Code reads and writes the vault files.
 
 ---
 
@@ -27,13 +27,13 @@ A Model Context Protocol (MCP) server packaged in Docker that Claude Code can ca
 
 ## Scope
 
-### In scope (v0.1.0)
+### In scope
 
-- Markdown linting via `markdownlint`
+- Markdown linting with rumdl and Markdownlint rule settings
 - Front matter validation against user-supplied JSON Schema (7 note types)
 - Mermaid diagram rendering to SVG with base64-embedded source in `<metadata>`
 - SVG-to-Mermaid extraction for round-trip editing
-- Docker packaging with HTTP/SSE MCP transport
+- A native executable and Docker packaging for stdio and optional Streamable HTTP
 - Claude Code as the sole supported MCP client
 
 ### Out of scope
@@ -50,11 +50,11 @@ A Model Context Protocol (MCP) server packaged in Docker that Claude Code can ca
 
 ### Transport
 
-**HTTP/SSE (StreamableHTTP) on port 3000.** Docker makes stdio transport impractical; HTTP is the natural choice for a containerized long-running server.
+**Stdio by default.** Streamable HTTP serves shared sessions at `/mcp` when invoked with `--http`. The default HTTP port is 3000.
 
 ### Runtime
 
-**Node.js 20 + TypeScript.** Required by `@mermaid-js/mermaid-cli` (ESM-only), `markdownlint` (ESM-only), and `@modelcontextprotocol/sdk`.
+**Rust.** Cargo builds one executable with the Rust MCP SDK, rumdl, JSON Schema validation, and Merman.
 
 ### Isolation model
 
@@ -62,7 +62,7 @@ The server is **stateless and content-based**. No Docker volume mounts. Tools ac
 
 ### Docker base image
 
-`ghcr.io/puppeteer/puppeteer:22` — ships Chromium pre-installed. Mermaid rendering requires a real browser (JSDOM is unreliable for all diagram types). Chromium RAM usage is ~100-200MB only during active rendering; baseline server RAM is ~50-100MB.
+A multi-stage build compiles the binary in the Rust builder image and runs it as an unprivileged user on Debian slim.
 
 ---
 
@@ -80,7 +80,7 @@ Output:
   fixed_content: string    — auto-fixed version of the input
 ```
 
-- Config is optional; defaults to `markdownlint` default ruleset if omitted.
+- Config is optional; uses the Markdownlint rule set by default if omitted.
 - Config file lives at `{vault}/.markdownlint.json`; Claude reads and passes it.
 
 ### `validate_front_matter`
@@ -95,7 +95,7 @@ Output:
   errors: Array<{ path, message }>
 ```
 
-- Schema is a full JSON Schema document, not just a type name.
+- Pass the full Draft 7 schema object. Format checks run offline and references can resolve within the supplied schema.
 - Client determines which schema to load based on the `type` field in front matter.
 - Seven schemas ship in `.schemas/`: `article`, `how-to`, `technical`, `deep-research`, `strategy`, `meeting`, `brainstorming`.
 
@@ -109,21 +109,19 @@ Input:
   theme?: string           — default | dark | neutral | forest  (default: "default")
   background?: string      — CSS color or "transparent"         (default: "white")
 
-Output (multi-content):
-  text: {
-    modified_content: string   — markdown with code blocks replaced by image links
-    svgs: Array<{ filename, path }>
-    errors: Array<{ block_index, source, error }>
-  }
-  image[]: base64 SVG data for each successfully rendered diagram
+Output:
+  modified_content: string   — markdown with code blocks replaced by image links
+  svgs: Array<{ filename, path, data }>
+  errors: Array<{ block_index, source, error }>
 ```
 
-**Behaviour:**
-- All ` ```mermaid ``` ` blocks in the file are processed in order.
+The tool returns one MCP text block containing JSON. Each `svgs[].data` field is the base64-encoded SVG.
+
+- Standalone completed Mermaid fences are processed in order.
 - Failed blocks are left unchanged in `modified_content`; their error is reported in `errors`.
 - Code blocks are replaced with GitHub-style `![description](path/to/file.svg)`.
 - SVG path: `{attachments_dir}/{document-title-slug}/{diagram-type}-{n}.svg`
-- After rendering, front matter gains `mermaid_svg_source: base64-embedded`.
+- When at least one diagram renders successfully, the returned front matter includes `mermaid_svg_source: base64-embedded`.
 - Each SVG contains the original Mermaid source base64-encoded in `<metadata>`:
 
 ```xml
@@ -204,15 +202,9 @@ The vault project's `CLAUDE.md` instructs Claude Code when and how to chain the 
 
 ### Claude Code MCP config
 
-```json
-{
-  "mcpServers": {
-    "obsidian-markdown-lint": {
-      "url": "http://localhost:3000"
-    }
-  }
-}
-```
+Follow the [installation and registration instructions](../README.md#quick-start). The
+[repository configuration](../.mcp.json) uses Docker over stdio. The shared HTTP service
+defaults to `http://127.0.0.1:3000/mcp`.
 
 ---
 
@@ -221,11 +213,10 @@ The vault project's `CLAUDE.md` instructs Claude Code when and how to chain the 
 | Requirement | Target |
 |---|---|
 | Baseline container RAM | ≤ 150MB idle |
-| Chromium RAM during render | ≤ 300MB (process exits after render) |
-| Docker image size | ~800MB on disk (Puppeteer base image) |
+| Container RAM during render | ≤ 300MB target |
 | Startup time | ≤ 5 seconds |
 | Mermaid render latency | ≤ 10 seconds per diagram |
-| Security | No volume mounts; container runs as non-root (`pptruser`) |
+| Security | No volume mounts; container runs as an unprivileged user |
 
 ---
 
@@ -233,23 +224,23 @@ The vault project's `CLAUDE.md` instructs Claude Code when and how to chain the 
 
 | Decision | Rationale |
 |---|---|
-| HTTP/SSE over stdio | Docker makes stdio impractical |
-| Node.js over Python | mermaid-cli, markdownlint, MCP SDK are Node-native |
+| Stdio and optional Streamable HTTP | Claude Code can start a process per session or connect to a shared server |
+| Rust | Cargo builds and tests the server using one toolchain |
 | Content-in/content-out | Avoids volume mounts; preserves container isolation |
-| `@mermaid-js/mermaid-cli` (Puppeteer) over JSDOM | JSDOM is unreliable for complex diagram types |
+| Merman | Mermaid diagrams render directly to SVG inside the server process |
 | Base64 in `<metadata>` over CDATA/attributes | Whitespace-safe; XML attribute normalization corrupts Mermaid source |
 | Schemas as tool arguments | Stateless server; schemas can be updated without restart |
 | GitHub-style `![](path.svg)` over Obsidian `![[]]` | Portable; renders in GitHub, standard viewers, and Obsidian |
-| Stateless server per request | Simplest deployment model; no session management needed |
+| Content tools with transport-owned sessions | Each tool call depends on its own inputs |
 
 ---
 
 ## Verification Checklist
 
-- [ ] `docker compose up --build` — server logs "listening on port 3000"
+- [ ] `docker compose up -d --build obsidian-markdown-lint-mcp-http` starts the shared listener on port 3000
 - [ ] `lint_markdown` with deliberate errors returns populated `errors` array and corrected `fixed_content`
 - [ ] `validate_front_matter` with a `meeting` file missing `attendees` returns `valid: false`
-- [ ] `render_mermaid_diagrams` with a `flowchart LR` block returns SVG image content, updated markdown, `mermaid_svg_source` in front matter
+- [ ] `render_mermaid_diagrams` with a `flowchart LR` block returns base64-encoded SVG, updated Markdown, and `mermaid_svg_source` in front matter
 - [ ] Decode base64 from SVG `<metadata>` — matches original Mermaid source exactly
 - [ ] `render_mermaid_diagrams` with a broken Mermaid block — original block preserved, error in `errors`
 - [ ] `extract_mermaid_from_svg` on a rendered SVG returns the original source as a ` ```mermaid ``` ` block

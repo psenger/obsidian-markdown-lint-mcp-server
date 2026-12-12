@@ -1,33 +1,15 @@
-# Multi-arch Node base — builds natively on Apple Silicon (arm64) and amd64,
-# so Chromium does NOT run under emulation.
-FROM node:26-bookworm-slim
-
-# Chromium for Mermaid rendering, installed from Debian so it is native on the
-# build platform. apt pulls in the shared libraries Chromium needs; the fonts
-# package gives text in rendered diagrams something to measure against.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      chromium \
-      fonts-liberation \
-      ca-certificates \
- && rm -rf /var/lib/apt/lists/*
-
-# Puppeteer (a transitive dependency of @mermaid-js/mermaid-cli) must use the
-# system Chromium above instead of downloading its own copy. The render code in
-# src/tools/mermaid.ts launches with --no-sandbox, so running headless Chromium
-# inside the container works without extra privileges.
-ENV PUPPETEER_SKIP_DOWNLOAD=true \
-    PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
-
+FROM rust:1.100.1-bookworm AS build
+ARG TARGETARCH
 WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY src/ ./src/
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=obsidian-markdown-lint-${TARGETARCH},target=/app/target,sharing=locked \
+    cargo build --locked --release \
+ && install -m 0755 target/release/obsidian-markdown-lint-mcp-server /usr/local/bin/
 
-COPY package*.json ./
-RUN npm ci --omit=dev
-
-COPY dist/ ./dist/
-
-# This is a stdio MCP server. It speaks JSON-RPC over stdin/stdout — there is
-# no network listener, so no EXPOSE and no port. Claude Code launches it with
-# `docker run -i --rm obsidian-markdown-lint-mcp` (the -i keeps stdin open).
-CMD ["node", "dist/server.js"]
+FROM debian:bookworm-slim
+COPY --from=build /usr/local/bin/obsidian-markdown-lint-mcp-server /usr/local/bin/
+ENV MCP_BIND_ADDRESS=0.0.0.0
+USER 65532:65532
+ENTRYPOINT ["obsidian-markdown-lint-mcp-server"]

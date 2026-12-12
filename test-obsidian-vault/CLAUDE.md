@@ -4,19 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-An Obsidian vault used as a **test-fixture set for a markdown-lint MCP server** (the server itself lives outside this repo). The notes deliberately contain lint and schema violations; the vault captures both the broken inputs and the expected, tool-processed outputs so the server's behavior can be exercised and regression-checked.
-
-There is no build system, package manager, or test runner here. "Tests" are the fixture files themselves, validated by the external MCP server's tools.
+This Obsidian vault contains fixtures for the Rust MCP server in the parent repository. Run
+`cargo test --locked --test snapshots` from the repository root to check the inputs and expected outputs.
 
 ## Layout and the original → snap-shot contract
 
-- `original/` — input fixtures (`test-1..3.md`) with **intentional** lint errors, invalid front matter, and raw Mermaid blocks. Do not "fix" these; the errors are the point.
-- `snap-shot/` — the **golden output**: what each `original/` note should look like after the MCP tools run. `snap-shot/attachments/<note>/` holds the SVGs rendered from that note's Mermaid blocks.
+- `original/` contains the inputs. Preserve the intentional lint errors, invalid front matter, and Mermaid fences.
+- `snap-shot/` contains the expected Markdown. `attachments/snap-shot/test-1/` holds legacy SVGs used to verify exact source extraction.
 - `.schemas/` — JSON Schema (draft-07) front-matter contracts, one per note `type`.
 - `.markdownlint.json` — the lint ruleset the server enforces.
 - `.obsidian/` — Obsidian app config (not relevant to fixture logic).
 
-When changing expected tool behavior, edit the `snap-shot/` files (and `attachments/`) to match; `diff original/<f> snap-shot/<f>` is the canonical way to see what a tool is expected to do. The three fixtures each target a different tool:
+Compare each input with its matching `snap-shot/` file to review what the tool should produce. Keep the legacy SVGs for the extraction regression test.
 
 - **test-1** → `render_mermaid_diagrams`: each ` ```mermaid ` fence is replaced by `![label](attachments/test-1/<name>.svg)`, the SVG is written under `attachments/`, and `mermaid_svg_source: base64-embedded` is added to front matter.
 - **test-2** → `lint_markdown` auto-fixes: `_em_`→`*em*`, `__strong__`→`**strong**`, bare URL→`<url>`, `*`/`+` list markers→`-`, trailing whitespace stripped, hard tabs→spaces, runs of blank lines collapsed.
@@ -36,7 +35,7 @@ Shared rules across every type:
 
 Type-specific required additions: `technical` adds `system, component`; `strategy` adds `version, related, prepared_for, quarter`; `meeting` adds `meeting_date, attendees`; `deep-research` adds `sources`.
 
-The schemas are duplicated copies that share an identical `definitions` block (category, tags, status, semver, date, signoff, published). A change to any shared definition must be applied to **all seven** files.
+These fixture schemas share common definitions. The schemas for installing in a vault live in the repository's [top-level `.schemas/`](../.schemas/) and require `version` on every note type.
 
 ## Markdown conventions (`.markdownlint.json`)
 

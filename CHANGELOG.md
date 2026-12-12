@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- **deps**: bumped `typescript` from 6.0.3 to 7.0.2. TypeScript 7's npm package no longer exposes the compiler API, so `ts-jest` and `ts-node` cannot run on it; unit tests now transform with `babel-jest` + `@babel/preset-typescript`, and `npm run dev`, `eval`, and `snapshot` run through `tsx`. `tsc` still builds `dist/`, and coverage and the `istanbul ignore` hints are unchanged. ([#57](https://github.com/psenger/obsidian-markdown-lint-mcp-server/pull/57))
+- **runtime**: Ported the MCP server, tools, and test suites to Rust. The Docker image builds a native executable and renders Mermaid directly. Cargo now manages build dependencies, CI, and releases. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
+- **deps**: The final TypeScript revision replaced ts-jest and ts-node to support TypeScript 7 before the Rust migration. ([#57](https://github.com/psenger/obsidian-markdown-lint-mcp-server/pull/57))
 
 ## [0.2.0] - 2026-11-13
 

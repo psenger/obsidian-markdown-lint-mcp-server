@@ -19,4 +19,6 @@ Expect an acknowledgement within a few days, and a fix or mitigation as quickly 
 
 ## Scope notes
 
-This is a stdio MCP server that renders untrusted Markdown and Mermaid with headless Chromium (launched with `--no-sandbox`, the standard for containerized Chromium). Run the container with the hardening flags documented in the [README](./README.md#hardening-optional) (`--network none`, `--security-opt no-new-privileges`, and optionally `--read-only --tmpfs /tmp --cap-drop ALL`) to limit blast radius. The tools perform no disk or network I/O themselves; the host client owns all file access.
+Tool calls process supplied content in memory. The client owns vault file access. Schema validation resolves references inside the supplied schema and runs offline. Mermaid rendering uses a native Rust renderer.
+
+The container runs as an unprivileged user. The stdio container supports a read-only filesystem and disabled networking. The HTTP service is intended for local MCP clients and validates Host and Origin headers. See the [read-only stdio example](./docs/howto-mcp-docker.md#run-a-read-only-stdio-container).

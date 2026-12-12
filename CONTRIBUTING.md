@@ -12,17 +12,19 @@ If you use Claude Code in this repo, the `/start`, `/conventions`, and `/release
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 - No `develop` or `release/*` branches. Releases are semver tags cut from `main`.
 
-## Prerequisites
+## Developer setup
 
-- Node.js >= 20
-- Docker Desktop (to build the image; the snapshot tests need a real Chromium, which the image bundles)
-- `gh` CLI authenticated, for PRs and releases
+The [quick start](README.md#quick-start) covers installing the server for use in a vault.
+To work on the project, install Rust through [rustup](https://rustup.rs/) and build from the repository.
 
 ```bash
 git clone https://github.com/psenger/obsidian-markdown-lint-mcp-server.git
 cd obsidian-markdown-lint-mcp-server
-npm install && npm run build
+cargo build --locked
 ```
+
+The toolchain file selects the compiler and installs rustfmt and Clippy. Install Docker for
+container work and authenticate `gh` when working with pull requests or releases.
 
 ---
 
@@ -33,14 +35,13 @@ npm install && npm run build
    git switch main && git pull
    git switch -c feature/14-mermaid-theme-option   # or fix/<issue>-<slug>
    ```
-2. **Make the change.** Match the surrounding style (TypeScript, ESM). Every tool is content-in/content-out: no disk or network access in tool code. Add or update tests for any behavior change.
+2. **Make the change.** Match the surrounding Rust style. Tool functions work with the content supplied by their callers. Add or update tests for any behavior change.
 3. **Run the gates** (all must pass):
    ```bash
-   npm run build     # tsc
-   npm test          # unit tests; coverage thresholds enforced
-   npm run eval      # tool-correctness evals
-   npm run snapshot  # end-to-end fixtures (needs a real Chromium)
-   npm audit         # no new advisories
+   cargo fmt --all --check
+   cargo clippy --locked --all-targets -- -D warnings
+   cargo test --locked
+   cargo audit
    ```
 4. **Record the change** in `CHANGELOG.md` under `## [Unreleased]` (`### Added` / `### Changed` / `### Fixed`):
    ```
@@ -61,13 +62,14 @@ npm install && npm run build
 
 ### Tests
 
-| Command | Covers | Browser |
-|---|---|---|
-| `npm test` | unit tests, enforced coverage (90% lines/functions/statements, 85% branches) | mocked |
-| `npm run eval` | tool correctness against the compiled functions | mocked |
-| `npm run snapshot` | byte-for-byte fixtures through the real pipeline | real Chromium |
+| Command | Covers |
+|---|---|
+| `cargo test --locked` | all tests |
+| `cargo test --locked --test evals` | tool correctness |
+| `cargo test --locked --test snapshots` | vault fixtures through the real pipeline |
+| `cargo test --locked --test transports` | stdio subprocess and Streamable HTTP sessions |
 
-`src/server.ts` and `src/create-server.ts` are excluded from coverage as pure wiring; they are covered through an in-memory MCP transport in `tests/unit/create-server.test.ts`.
+Install the dependency audit command with `cargo install cargo-audit --locked`. For a local coverage report, install `cargo-llvm-cov` and run `cargo llvm-cov --locked --html`.
 
 ---
 
@@ -85,12 +87,13 @@ npm install && npm run build
 
 ### Cutting a release
 
-Releases are semver tags from `main`; `package.json` `version` is the source of truth and `CHANGELOG.md` drives the notes. The `/release` skill does steps 1 to 5 interactively. Manually, from a clean, up-to-date `main`:
+Releases are semver tags from `main`; `Cargo.toml` `version` is the source of truth and `CHANGELOG.md` drives the notes. The `/release` skill does steps 1 to 5 interactively. Manually, from a clean, up-to-date `main`:
 
 1. **Pick the version** from the commits since the last tag: `feat` → minor, `fix`/`chore`/`docs`/`refactor`/`test` → patch, `BREAKING CHANGE` or `type!:` → major.
 2. **Bump and roll the changelog:**
    ```bash
-   npm version <x.y.z> --no-git-tag-version   # updates package.json + lockfile only
+   # Edit the package version in Cargo.toml, then refresh the local package entry in Cargo.lock.
+   cargo check --offline
    ```
    In `CHANGELOG.md`, rename `## [Unreleased]` to `## [x.y.z] - YYYY-MM-DD`, add a fresh empty `## [Unreleased]`, and update the compare links.
 3. **Land the release commit** (`chore(release): cut vx.y.z release`). Because `main` is protected, route it through a quick `chore/release-vx.y.z` PR, or merge with `--admin`.
@@ -108,17 +111,15 @@ Releases are semver tags from `main`; `package.json` `version` is the source of 
 
 The release image is published **multi-arch** (`linux/amd64` + `linux/arm64`) so users on Apple Silicon and on amd64 servers each pull a native image. The canonical image is `ghcr.io/psenger/obsidian-markdown-lint-mcp` on the GitHub Container Registry; GHCR needs no extra account and authenticates with your `gh` token. (Docker Hub, `psenger/obsidian-markdown-lint-mcp`, works too; see the note at the end.)
 
-Three things trip people up, so mind them as you go:
+The multi-stage Dockerfile compiles the binary from the checked-out source and includes only the release binary in the final stage.
 
-- **Compile first.** The Dockerfile does `COPY dist/ ./dist/` and `.dockerignore` excludes `src/` and `tsconfig.json`, so the image never compiles TypeScript. Run `npm run build` before building or you ship stale code.
 - **Use a `docker-container` builder.** The default buildx builder uses the `docker` driver, which cannot push a multi-platform image. Create a `docker-container` builder once.
 - **`--push`, not `--load`.** A multi-platform image cannot be loaded into the local daemon (it will not show in `docker images`); it goes straight to the registry.
 
 From a clean, up-to-date `main` checked out at the release tag:
 
-1. **Compile, and create the builder** (the builder is a one-time setup):
+1. **Create the builder** once.
    ```bash
-   npm ci && npm run build
    docker buildx create --name multiarch --driver docker-container --use --bootstrap
    ```
 2. **Log in to GHCR.** Your `gh` token needs the `write:packages` scope, and `docker login` is interactive:
@@ -148,4 +149,4 @@ From a clean, up-to-date `main` checked out at the release tag:
 
 - Open issues with the bug report or feature request template.
 - For security problems, do **not** open a public issue; follow [SECURITY.md](./SECURITY.md).
-- By contributing, you agree your contributions are licensed under the [MIT License](./LICENSE) and that you uphold the [Code of Conduct](./CODE_OF_CONDUCT.md).
+- By contributing, you agree your contributions are licensed under the [MIT License](./LICENSE).
