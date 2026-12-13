@@ -8,6 +8,9 @@ supports stdio when launched directly. Claude Code owns vault file I/O.
 
 ## Build and run
 
+Keep the server, build, Docker image, and test tooling free of JavaScript,
+TypeScript, and Node.js.
+
 ```bash
 cargo build --locked
 cargo fmt --all --check
