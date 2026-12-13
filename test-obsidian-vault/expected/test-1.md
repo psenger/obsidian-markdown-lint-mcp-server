@@ -23,11 +23,11 @@ This note exercises every tool in the markdown-lint MCP server.
 
 ## A flowchart
 
-![flowchart diagram 1](attachments/test-1/flowchart-1.svg)
+![flowchart diagram 1](attachments/expected/test-1/flowchart-1.svg)
 
 ## A sequence diagram
 
-![sequence diagram 1](attachments/test-1/sequence-1.svg)
+![sequence diagram 1](attachments/expected/test-1/sequence-1.svg)
 
 #### Notes
 

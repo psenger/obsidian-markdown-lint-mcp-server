@@ -7,15 +7,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This Obsidian vault contains fixtures for the Rust MCP server in the parent repository. Run
 `cargo test --locked --test snapshots` from the repository root to check the inputs and expected outputs.
 
-## Layout and the original → snap-shot contract
+## Layout and the original → expected contract
 
 - `original/` contains the inputs. Preserve the intentional lint errors, invalid front matter, and Mermaid fences.
-- `snap-shot/` contains the expected Markdown. `attachments/snap-shot/test-1/` holds legacy SVGs used to verify exact source extraction.
+- `expected/` contains the expected Markdown. `attachments/expected/test-1/` holds legacy SVGs used to verify exact source extraction.
 - `.schemas/` — JSON Schema (draft-07) front-matter contracts, one per note `type`.
 - `.markdownlint.json` — the lint ruleset the server enforces.
 - `.obsidian/` — Obsidian app config (not relevant to fixture logic).
 
-Compare each input with its matching `snap-shot/` file to review what the tool should produce. Keep the legacy SVGs for the extraction regression test.
+Compare each input with its matching `expected/` file to review what the tool should produce. Keep the legacy SVGs for the extraction regression test.
 
 - **test-1** → `render_mermaid_diagrams`: each ` ```mermaid ` fence is replaced by `![label](attachments/test-1/<name>.svg)`, the SVG is written under `attachments/`, and `mermaid_svg_source: base64-embedded` is added to front matter.
 - **test-2** → `lint_markdown` auto-fixes: `_em_`→`*em*`, `__strong__`→`**strong**`, bare URL→`<url>`, `*`/`+` list markers→`-`, trailing whitespace stripped, hard tabs→spaces, runs of blank lines collapsed.

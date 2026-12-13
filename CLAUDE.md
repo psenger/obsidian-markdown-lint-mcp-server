@@ -28,7 +28,7 @@ Run `cargo test --locked --test snapshots`. Each input and expected result lives
 - **test-2** checks the lint fixes byte-for-byte and confirms the corrected Markdown lints clean.
 - **test-3** checks that validation rejects the original front matter and accepts the corrected front matter.
 
-To regenerate `original/test-1.md` after editing its snapshot, remove the `mermaid_svg_source` line and replace each image link with the Mermaid fence from the corresponding SVG metadata. To regenerate `snap-shot/test-2.md`, lint `original/test-2.md` and save `fixed_content`.
+To regenerate `original/test-1.md` after editing its snapshot, remove the `mermaid_svg_source` line and replace each image link with the Mermaid fence from the corresponding SVG metadata. To regenerate `expected/test-2.md`, lint `original/test-2.md` and save `fixed_content`.
 
 ## MCP server configuration
 

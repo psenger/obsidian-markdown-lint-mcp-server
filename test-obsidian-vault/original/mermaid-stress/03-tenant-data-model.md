@@ -2,8 +2,8 @@
 
 Ten business domains each contain eight tables, grouped under a tenant.
 
-| Domain | Detail
-|---|---
+| Domain | Detail |
+|---|--- 
 | Tenant | Shared parent |
 
 ## Entity relationships

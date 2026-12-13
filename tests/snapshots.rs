@@ -7,11 +7,11 @@ use obsidian_markdown_lint_mcp_server::{
 use serde_json::{Map, Value};
 
 const ORIGINAL_RENDER: &str = include_str!("../test-obsidian-vault/original/test-1.md");
-const RENDER_SNAPSHOT: &str = include_str!("../test-obsidian-vault/snap-shot/test-1.md");
+const RENDER_SNAPSHOT: &str = include_str!("../test-obsidian-vault/expected/test-1.md");
 const FLOWCHART_SVG: &str =
-    include_str!("../test-obsidian-vault/attachments/snap-shot/test-1/flowchart-1.svg");
+    include_str!("../test-obsidian-vault/attachments/expected/test-1/flowchart-1.svg");
 const SEQUENCE_SVG: &str =
-    include_str!("../test-obsidian-vault/attachments/snap-shot/test-1/sequence-1.svg");
+    include_str!("../test-obsidian-vault/attachments/expected/test-1/sequence-1.svg");
 
 fn vault_config() -> Map<String, Value> {
     serde_json::from_str(include_str!("../test-obsidian-vault/.markdownlint.json")).unwrap()
@@ -25,7 +25,7 @@ fn article_schema() -> Value {
 fn render_matches_vault_markdown_paths_and_embedded_source() {
     let result = render_mermaid_diagrams(
         ORIGINAL_RENDER,
-        "attachments",
+        "attachments/expected",
         "Test 1",
         Theme::Default,
         "white",
@@ -39,7 +39,7 @@ fn render_matches_vault_markdown_paths_and_embedded_source() {
         ("sequence-1.svg", SEQUENCE_SVG),
     ]) {
         assert_eq!(svg.filename, filename);
-        assert_eq!(svg.path, format!("attachments/test-1/{filename}"));
+        assert_eq!(svg.path, format!("attachments/expected/test-1/{filename}"));
         let current = String::from_utf8(STANDARD.decode(&svg.data).unwrap()).unwrap();
         let old = extract_mermaid_from_svg(old_svg);
         let new = extract_mermaid_from_svg(&current);
@@ -67,7 +67,7 @@ fn rendered_vault_note_validates_and_has_the_intended_lint_finding() {
 #[test]
 fn lint_fix_matches_the_vault_snapshot() {
     let original = include_str!("../test-obsidian-vault/original/test-2.md");
-    let snapshot = include_str!("../test-obsidian-vault/snap-shot/test-2.md");
+    let snapshot = include_str!("../test-obsidian-vault/expected/test-2.md");
     let result = lint_markdown(original, Some(vault_config())).unwrap();
     assert!(!result.errors.is_empty());
     assert_eq!(result.fixed_content, snapshot);
@@ -78,7 +78,7 @@ fn lint_fix_matches_the_vault_snapshot() {
 #[test]
 fn schema_rejects_the_original_vault_note_and_accepts_the_corrected_note() {
     let original = include_str!("../test-obsidian-vault/original/test-3.md");
-    let snapshot = include_str!("../test-obsidian-vault/snap-shot/test-3.md");
+    let snapshot = include_str!("../test-obsidian-vault/expected/test-3.md");
     let schema = article_schema();
     let invalid = validate_front_matter(original, &schema).unwrap();
     assert!(!invalid.valid);
