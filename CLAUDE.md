@@ -2,7 +2,9 @@
 
 ## Project overview
 
-The Rust MCP server lints Markdown, validates front matter, and renders Mermaid diagrams to SVG. Stdio is the default transport. Claude Code can launch the compiled binary directly or run a container per session with `docker run -i --rm`. Claude Code owns vault file I/O.
+The Rust MCP server lints Markdown, validates front matter, and renders Mermaid diagrams to SVG.
+Docker Compose starts one shared HTTP server for Codex and Claude Code. The executable also
+supports stdio when launched directly. Claude Code owns vault file I/O.
 
 ## Build and run
 
@@ -30,9 +32,10 @@ To regenerate `original/test-1.md` after editing its snapshot, remove the `merma
 
 ## MCP server configuration
 
-Follow the [README quick start](README.md#quick-start) to install the native executable or
-build the Docker image. The repository's [`.mcp.json`](.mcp.json) launches the Docker image
-through stdio. The [Docker guide](docs/howto-mcp-docker.md) also covers the shared HTTP service.
+Follow the [README quick start](README.md#quick-start) to start the shared Docker server or
+install the native executable. The repository's [`.mcp.json`](.mcp.json) connects Claude Code
+to the shared HTTP server at `http://127.0.0.1:3000/mcp`. See the
+[Docker guide](docs/howto-mcp-docker.md) for custom ports and stdio setup.
 
 `src/main.rs` selects the transport. `src/server.rs` registers the tools used by both transports.
 

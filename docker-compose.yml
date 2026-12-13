@@ -1,13 +1,14 @@
-# Build the stdio image, or bring up the shared HTTP service by name.
+# Compose starts one shared HTTP service by default.
 # See docs/howto-mcp-docker.md for commands and troubleshooting.
 services:
   obsidian-markdown-lint-mcp:
+    profiles: ["stdio"]
     build: .
     image: obsidian-markdown-lint-mcp
     stdin_open: true
     tty: false
 
-  # Optional shared HTTP server. Selects HTTP on the same binary.
+  # Shared HTTP service for Codex and Claude Code sessions.
   obsidian-markdown-lint-mcp-http:
     build: .
     image: obsidian-markdown-lint-mcp
@@ -16,7 +17,7 @@ services:
       PORT: "3000"
     ports:
       # Publish the HTTP listener on host loopback.
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${OBSIDIAN_MCP_HTTP_PORT:-3000}:3000"
     restart: unless-stopped
     read_only: true
     cap_drop: ["ALL"]

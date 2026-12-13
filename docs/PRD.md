@@ -50,7 +50,9 @@ A Rust Model Context Protocol (MCP) server that Claude Code can launch directly 
 
 ### Transport
 
-**Stdio by default.** Streamable HTTP serves shared sessions at `/mcp` when invoked with `--http`. The default HTTP port is 3000.
+The executable defaults to stdio. Docker Compose starts one shared Streamable HTTP server
+at `/mcp`. Compose publishes port `3000` on loopback by default and accepts a host-port
+override through `OBSIDIAN_MCP_HTTP_PORT`.
 
 ### Runtime
 
@@ -203,8 +205,8 @@ The vault project's `CLAUDE.md` instructs Claude Code when and how to chain the 
 ### Claude Code MCP config
 
 Follow the [installation and registration instructions](../README.md#quick-start). The
-[repository configuration](../.mcp.json) uses Docker over stdio. The shared HTTP service
-defaults to `http://127.0.0.1:3000/mcp`.
+[repository configuration](../.mcp.json) connects Claude Code to the shared Docker service
+at `http://127.0.0.1:3000/mcp`.
 
 ---
 

@@ -30,8 +30,30 @@ git clone https://github.com/psenger/obsidian-markdown-lint-mcp-server.git
 cd obsidian-markdown-lint-mcp-server
 ```
 
-Choose one installation method. Build from the repository and use the Claude Code CLI from
-your Obsidian vault root to register the server. [Install Claude Code](https://code.claude.com/docs/en/setup)
+### Docker with one shared server
+
+```bash
+docker compose up -d --build
+docker compose port obsidian-markdown-lint-mcp-http 3000
+```
+
+Run these commands from the repository with Docker running. Compose starts one Streamable
+HTTP server that Codex and Claude Code can share. Docker starts it again when Docker restarts,
+unless you stopped the service. The default host port is `3000`. Set
+`OBSIDIAN_MCP_HTTP_PORT` in the repository's `.env` if you need a different port.
+
+Use the port printed by Compose to register the same URL in both clients. Run the Claude Code
+command from your vault root. [Install Claude Code](https://code.claude.com/docs/en/setup)
+
+```bash
+codex mcp add obsidian-markdown-lint --url http://127.0.0.1:3000/mcp
+claude mcp add --transport http --scope local obsidian-markdown-lint http://127.0.0.1:3000/mcp
+```
+
+The [repository configuration](.mcp.json) tells Claude Code to use the default HTTP URL when
+you open this checkout. If you select a custom port, use that port in both registration commands.
+See the [Docker guide](docs/howto-mcp-docker.md#run-a-shared-streamable-http-server) for port
+selection and replacing an older stdio registration.
 
 ### Native executable on macOS or Linux
 
@@ -45,7 +67,8 @@ Install Rust through rustup before running Cargo. The repository's
 use `xcode-select --install` on macOS or install your Linux distribution's C toolchain, such as
 `build-essential` on Ubuntu. [Rust installation guide](https://doc.rust-lang.org/book/ch01-01-installation.html)
 
-The install command places the executable at a stable path. Register it from the vault root.
+The install command places the executable at a stable path. Register it from the vault root
+to run it over stdio.
 
 ```bash
 claude mcp add --transport stdio --scope local obsidian-markdown-lint \
@@ -53,28 +76,6 @@ claude mcp add --transport stdio --scope local obsidian-markdown-lint \
 ```
 
 Local scope keeps the machine-specific executable path in your Claude Code settings for this vault.
-
-### Docker
-
-```bash
-docker compose build obsidian-markdown-lint-mcp
-docker run --rm obsidian-markdown-lint-mcp --version
-```
-
-Start Docker with Compose support before building. The Dockerfile compiles the binary inside the
-builder image. With Docker Engine, you can also build with
-`docker build -t obsidian-markdown-lint-mcp .`.
-
-Register the Docker command from the vault root.
-
-```bash
-claude mcp add --transport stdio --scope project obsidian-markdown-lint \
-  -- docker run -i --rm obsidian-markdown-lint-mcp
-```
-
-Project scope saves the portable Docker command in `.mcp.json`. The
-[repository configuration](.mcp.json) shows the equivalent JSON. Claude Code starts a container
-for each stdio session. The `-i` flag keeps stdin open for MCP messages.
 
 ### Check the connection
 
@@ -92,34 +93,19 @@ This checks that Claude can read a vault file and call `lint_markdown`.
 
 ## Choosing a transport
 
-Use stdio when Claude Code should launch the server for each session. Use Streamable HTTP when
-several clients should connect to one running server.
+Stdio gives each client session its own process. Streamable HTTP lets all your Codex and
+Claude Code sessions connect to one running server. To run a container per session, follow the
+[Docker stdio setup](docs/howto-mcp-docker.md#build-and-register-stdio).
 
-For a native HTTP server, run the installed binary in a terminal:
+For native HTTP, run the installed binary in a terminal.
 
 ```bash
 "$HOME/.local/bin/obsidian-markdown-lint-mcp-server" --http
 ```
 
-Or start the Docker HTTP service from the repository:
-
-```bash
-docker compose up -d --build obsidian-markdown-lint-mcp-http
-```
-
-Both serve `http://127.0.0.1:3000/mcp` by default. If you are switching transports, use
-`claude mcp get obsidian-markdown-lint` to find the old entry's scope. Remove that entry with
-`claude mcp remove` using the same scope, then register the URL from your vault root.
-
-```bash
-claude mcp add --transport http --scope local obsidian-markdown-lint \
-  http://127.0.0.1:3000/mcp
-```
-
 Native HTTP reads `PORT` and `MCP_BIND_ADDRESS`, which default to `3000` and `127.0.0.1`.
-Docker Compose publishes the container port on host loopback. See the
-[Docker guide](docs/howto-mcp-docker.md) for lifecycle commands, an MCP handshake, and the
-read-only stdio configuration.
+Register the resulting `http://127.0.0.1:<port>/mcp` URL using the same client commands as the
+shared Docker setup.
 
 ## Configuration
 
