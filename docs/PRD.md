@@ -113,11 +113,12 @@ Input:
 
 Output:
   modified_content: string   — markdown with code blocks replaced by image links
-  svgs: Array<{ filename, path, data }>
+  svgs: Array<{ filename, path, byte_length, data }>
   errors: Array<{ block_index, source, error }>
 ```
 
 The tool returns one MCP text block containing JSON. Each `svgs[].data` field is the base64-encoded SVG.
+Clients verify the decoded size against `svgs[].byte_length` before writing the attachment.
 
 - Standalone completed Mermaid fences are processed in order.
 - Failed blocks are left unchanged in `modified_content`; their error is reported in `errors`.

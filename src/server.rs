@@ -106,7 +106,7 @@ impl MarkdownServer {
     #[tool(
         name = "render_mermaid_diagrams",
         title = "Render Mermaid Diagrams",
-        description = "Render Mermaid blocks to SVG and replace them with Markdown image links. Failed blocks stay in place. The result carries each SVG as base64 for the client to write to disk. Each SVG embeds the original Mermaid source, and the document is marked with mermaid_svg_source: base64-embedded."
+        description = "Render Mermaid blocks to SVG and replace them with Markdown image links. Failed blocks stay in place. Decode each svgs[].data value directly from the JSON response, verify the decoded byte count matches svgs[].byte_length, and write those bytes to svgs[].path. Save modified_content after all linked attachments have been written. Each SVG embeds the original Mermaid source, and the document is marked with mermaid_svg_source: base64-embedded."
     )]
     async fn render(&self, Parameters(request): Parameters<RenderRequest>) -> CallToolResult {
         run_tool(move || {

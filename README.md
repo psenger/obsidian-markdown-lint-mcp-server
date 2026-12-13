@@ -145,9 +145,10 @@ request.
    and the document title to render_mermaid_diagrams. Pass mermaid_theme as theme
    and mermaid_background as background when those front matter keys are present.
 4. Report lint, schema, and render findings. When the user requests file changes,
-   base64-decode each svgs[].data to its vault-relative svgs[].path and save the
-   latest Markdown. Use modified_content after rendering and fixed_content
-   after linting alone.
+   parse the complete tool response as JSON and base64-decode each svgs[].data.
+   Verify the decoded byte count equals svgs[].byte_length, then write those
+   bytes to the vault-relative svgs[].path. Save modified_content after all
+   linked attachments have been written. Use fixed_content after linting alone.
 
 To edit a rendered diagram, read the SVG and pass it to extract_mermaid_from_svg.
 Replace the image link with its returned mermaid_block, edit it, and render again.
@@ -185,7 +186,9 @@ The tool returns one SVG per rendered diagram. A note titled “System Architect
 ![flowchart diagram 1](attachments/system-architecture/flowchart-1.svg)
 ```
 
-The client decodes `svgs[].data` and writes it to `svgs[].path`. SVG metadata stores the original
+The client decodes `svgs[].data`, verifies the decoded size against `svgs[].byte_length`,
+and writes the bytes to `svgs[].path`. Flowchart labels use native SVG text by default
+so they display in viewers that skip embedded HTML. SVG metadata stores the original
 Mermaid bytes so `extract_mermaid_from_svg` can recover the source with its indentation intact.
 
 ## Upgrading from TypeScript

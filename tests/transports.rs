@@ -21,6 +21,8 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const BINARY: &str = env!("CARGO_BIN_EXE_obsidian-markdown-lint-mcp-server");
 const SERVER_NAME: &str = "obsidian-markdown-lint-mcp-server";
 const LINT_INPUT: &str = "# Heading\n\n### Skipped level\n";
+const FLOWCHART_SOURCE: &str =
+    "flowchart LR\n    A[Start] --> B[Run linter]\n    B --> C[Review result]\n";
 
 fn initialize() -> Value {
     json!({
@@ -110,7 +112,7 @@ async fn stdio_discovers_and_calls_all_four_tools_then_exits_on_eof() {
                 5,
                 "render_mermaid_diagrams",
                 json!({
-                    "content":"```mermaid\nflowchart LR\nA --> B\n```\n",
+                    "content":format!("```mermaid\n{FLOWCHART_SOURCE}```\n"),
                     "attachments_dir":"attachments","document_title":"Test"
                 }),
             ),
@@ -146,6 +148,27 @@ async fn stdio_discovers_and_calls_all_four_tools_then_exits_on_eof() {
                                 .unwrap(),
                         )
                         .unwrap();
+                        let document = roxmltree::Document::parse(&svg).unwrap();
+                        for label in ["Start", "Run linter", "Review result"] {
+                            assert!(
+                                document.descendants().any(|node| {
+                                    node.has_tag_name("text")
+                                        && node
+                                            .descendants()
+                                            .filter(roxmltree::Node::is_text)
+                                            .filter_map(|child| child.text())
+                                            .collect::<String>()
+                                            == label
+                                        && (!label.contains(' ')
+                                            || node.attribute((
+                                                "http://www.w3.org/XML/1998/namespace",
+                                                "space",
+                                            )) == Some("preserve"))
+                                }),
+                                "missing native SVG text for {label}"
+                            );
+                        }
+                        assert_eq!(payload["svgs"][0]["byte_length"], svg.len());
                         let call =
                             call_tool(6, "extract_mermaid_from_svg", json!({"svg_content":svg}));
                         stdin
@@ -155,7 +178,7 @@ async fn stdio_discovers_and_calls_all_four_tools_then_exits_on_eof() {
                         let line = stdout.next_line().await.unwrap().expect("extract response");
                         let response: Value = serde_json::from_str(&line).unwrap();
                         assert_eq!(response["id"], 6);
-                        assert_eq!(tool_payload(&response)["source"], "flowchart LR\nA --> B\n");
+                        assert_eq!(tool_payload(&response)["source"], FLOWCHART_SOURCE);
                     }
                     _ => unreachable!(),
                 }

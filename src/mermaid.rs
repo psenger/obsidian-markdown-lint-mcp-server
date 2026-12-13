@@ -12,6 +12,8 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use crate::front_matter::FrontMatter;
 
 const MERMAID_NS: &str = "http://mermaid.js.org/";
+const SVG_NS: &str = "http://www.w3.org/2000/svg";
+const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 
 #[derive(Clone, Copy, Default, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -45,6 +47,7 @@ pub struct RenderResult {
 pub struct RenderedSvg {
     pub filename: String,
     pub path: String,
+    pub byte_length: usize,
     pub data: String,
 }
 
@@ -96,6 +99,7 @@ pub fn render_mermaid_diagrams(
         .with_site_config(MermaidConfig::from_value(json!({
             "theme": theme.name(),
             "securityLevel": "strict",
+            "htmlLabels": false,
         })))
         .with_background(background)
         .build()
@@ -129,6 +133,7 @@ pub fn render_mermaid_diagrams(
                 svgs.push(RenderedSvg {
                     filename,
                     path,
+                    byte_length: svg.len(),
                     data: STANDARD.encode(svg),
                 });
             }
@@ -228,11 +233,25 @@ fn embed_source(svg: &str, source: &str) -> Result<String, String> {
         .ok_or("The renderer produced an empty SVG")?;
     let offset = first_child.range().start;
     let encoded = STANDARD.encode(source);
-    Ok(format!(
-        "{}\n<metadata>\n  <mermaid:source xmlns:mermaid=\"{MERMAID_NS}\" encoding=\"base64\">{encoded}</mermaid:source>\n</metadata>{}",
+    let mut output = format!(
+        "{}\n<metadata>\n  <mermaid:source xmlns:mermaid=\"{MERMAID_NS}\" encoding=\"base64\">{encoded}</mermaid:source>\n</metadata>",
         &svg[..offset],
-        &svg[offset..],
-    ))
+    );
+    let mut cursor = offset;
+    for node in root.descendants().filter(|node| {
+        node.has_tag_name((SVG_NS, "text"))
+            && node.attribute((XML_NS, "space")).is_none()
+            && svg[node.range().start..].starts_with("<text")
+    }) {
+        // Merman puts the space between words at the start of the next tspan.
+        // Some SVG viewers strip that space unless the text element preserves it.
+        let name_end = node.range().start + "<text".len();
+        output.push_str(&svg[cursor..name_end]);
+        output.push_str(" xml:space=\"preserve\"");
+        cursor = name_end;
+    }
+    output.push_str(&svg[cursor..]);
+    Ok(output)
 }
 
 pub fn extract_mermaid_from_svg(svg: &str) -> ExtractResult {
