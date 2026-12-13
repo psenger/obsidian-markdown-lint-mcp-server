@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **docker**: Compose and the repository's Claude Code configuration now use one shared HTTP server by default. Set `OBSIDIAN_MCP_HTTP_PORT` to choose a different loopback port. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **deps**: The final TypeScript revision replaced ts-jest and ts-node to support TypeScript 7 before the Rust migration. ([#57](https://github.com/psenger/obsidian-markdown-lint-mcp-server/pull/57))
 
+### Security
+
+- **build**: Pinned the CI action, audit tool, and Docker base images. CI audits Rust dependencies before building, and Docker compiles the binary with networking disabled.
+
 ## [0.2.0] - 2026-11-13
 
 ### Added

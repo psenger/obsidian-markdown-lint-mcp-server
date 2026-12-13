@@ -10,20 +10,34 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - run: rustup show
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
-      - run: cargo install cargo-audit --locked
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-audit --version '=0.22.2' --locked
       - run: cargo audit
 
-  docker:
+  test:
+    needs: audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - run: cargo fmt --all --check
+      - run: cargo fetch --locked
+      - run: cargo clippy --frozen --all-targets -- -D warnings
+      - run: cargo test --frozen
+
+  docker:
+    needs: audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t obsidian-markdown-lint-mcp:ci .
-      - run: docker run --rm --network none --read-only obsidian-markdown-lint-mcp:ci --version
+      - run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges obsidian-markdown-lint-mcp:ci --version
