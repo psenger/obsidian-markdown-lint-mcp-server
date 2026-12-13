@@ -17,6 +17,11 @@ This Obsidian vault contains fixtures for the Rust MCP server in the parent repo
 
 Compare each input with its matching `expected/` file to review what the tool should produce. Keep the legacy SVGs for the extraction regression test.
 
+The SVGs under `attachments/expected/mermaid-stress/` are visual references
+generated with Pele 1.13.0 for the Obsidian inline layout. They use a standalone
+light theme and embed the exact original Mermaid source. The expected Markdown
+and attachment paths come from the TypeScript server on `main` at `ecd9b9e`.
+
 - **test-1** → `render_mermaid_diagrams`: each ` ```mermaid ` fence is replaced by `![label](attachments/test-1/<name>.svg)`, the SVG is written under `attachments/`, and `mermaid_svg_source: base64-embedded` is added to front matter.
 - **test-2** → `lint_markdown` auto-fixes: `_em_`→`*em*`, `__strong__`→`**strong**`, bare URL→`<url>`, `*`/`+` list markers→`-`, trailing whitespace stripped, hard tabs→spaces, runs of blank lines collapsed.
 - **test-3** → `validate_front_matter` repair: missing `author` added, invalid `category`/`status` mapped to allowed enum values, `tags` padded to the 4-item minimum.
