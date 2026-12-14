@@ -1,4 +1,9 @@
-use std::{fs, path::Path, process::Stdio, time::Duration};
+use std::{
+    env, fs,
+    path::Path,
+    process::Stdio,
+    time::{Duration, Instant},
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
@@ -6,10 +11,11 @@ use roxmltree::Document;
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{ChildStdin, ChildStdout, Command},
+    process::{Child, ChildStdin, ChildStdout, Command},
     time::timeout,
 };
 
+const BINARY: &str = env!("CARGO_BIN_EXE_obsidian-markdown-lint-mcp-server");
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
 
 struct Mcp {
@@ -19,6 +25,38 @@ struct Mcp {
 }
 
 impl Mcp {
+    async fn start(binary: &Path) -> (Child, Self) {
+        let mut server = Command::new(binary)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let mut mcp = Mcp {
+            input: server.stdin.take().unwrap(),
+            output: BufReader::new(server.stdout.take().unwrap()),
+            request_id: 0,
+        };
+        let init = mcp
+            .request(
+                "initialize",
+                json!({
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "mermaid-gallery-test", "version": "1" },
+                }),
+            )
+            .await;
+        assert_eq!(
+            init["serverInfo"]["name"],
+            "obsidian-markdown-lint-mcp-server"
+        );
+        mcp.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+            .await;
+
+        (server, mcp)
+    }
+
     async fn send(&mut self, message: Value) {
         self.input
             .write_all(format!("{message}\n").as_bytes())
@@ -133,24 +171,7 @@ async fn refresh_obsidian_mermaid_gallery() {
         assert_eq!(fixtures.len(), index_links.len());
         assert!(!fixtures.is_empty());
 
-        let mut server = Command::new(env!("CARGO_BIN_EXE_obsidian-markdown-lint-mcp-server"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()
-            .unwrap();
-        let mut mcp = Mcp {
-            input: server.stdin.take().unwrap(),
-            output: BufReader::new(server.stdout.take().unwrap()),
-            request_id: 0,
-        };
-        let init = mcp.request("initialize", json!({
-            "protocolVersion": "2025-06-18",
-            "capabilities": {},
-            "clientInfo": { "name": "mermaid-gallery-test", "version": "1" },
-        })).await;
-        assert_eq!(init["serverInfo"]["name"], "obsidian-markdown-lint-mcp-server");
-        mcp.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await;
+        let (mut server, mut mcp) = Mcp::start(Path::new(BINARY)).await;
 
         let mut outputs = Vec::new();
         let mut changes = Vec::new();
@@ -214,4 +235,110 @@ async fn refresh_obsidian_mermaid_gallery() {
     })
     .await
     .expect("Mermaid gallery must finish within 90 seconds");
+}
+
+fn benchmark_arguments(name: &str) -> (Value, usize) {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("test-obsidian-vault/mermaid");
+    let content = fs::read_to_string(folder.join(name).join(format!("{name}.md"))).unwrap();
+    let diagram_count = mermaid_sources(&content).len();
+    (
+        json!({ "content": content, "attachments_dir": "bench-output", "document_title": name }),
+        diagram_count,
+    )
+}
+
+async fn timed_render(mcp: &mut Mcp, arguments: &Value, diagram_count: usize) -> Duration {
+    let start = Instant::now();
+    let response = mcp.tool("render_mermaid_diagrams", arguments.clone()).await;
+    let elapsed = start.elapsed();
+    assert!(
+        response["errors"].as_array().unwrap().is_empty(),
+        "{}",
+        response["errors"]
+    );
+    assert_eq!(response["svgs"].as_array().unwrap().len(), diagram_count);
+    elapsed
+}
+
+fn report_latency(renderer: &str, fixture: &str, times: &mut [Duration]) {
+    times.sort_unstable();
+    let median = times[(times.len() - 1) / 2];
+    let p95 = times[(95 * times.len()).div_ceil(100) - 1];
+    println!(
+        "| {renderer} | {fixture} | {} | {:.2} | {:.2} |",
+        times.len(),
+        median.as_secs_f64() * 1_000.0,
+        p95.as_secs_f64() * 1_000.0
+    );
+}
+
+#[tokio::test]
+#[ignore = "run explicitly with --release to measure optimized server performance"]
+async fn benchmark_mermaid_gallery() {
+    let server_override = env::var_os("MERMAID_BENCH_SERVER");
+    assert!(
+        server_override.is_some() || !cfg!(debug_assertions),
+        "Use --release or set MERMAID_BENCH_SERVER to an optimized binary"
+    );
+    let current = server_override
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(BINARY).to_owned());
+    let mut variants = vec![("current", current)];
+    if let Some(baseline) = env::var_os("MERMAID_BENCH_BASELINE") {
+        variants.push(("baseline", baseline.into()));
+    }
+    let cases = [
+        ("venn", benchmark_arguments("venn")),
+        ("flowchart", benchmark_arguments("flowchart")),
+        ("c4", benchmark_arguments("c4")),
+        (
+            "01-regional-ingestion",
+            benchmark_arguments("01-regional-ingestion"),
+        ),
+        (
+            "02-order-batch-sequence",
+            benchmark_arguments("02-order-batch-sequence"),
+        ),
+    ];
+    timeout(Duration::from_secs(240), async {
+        println!("| Server | Case | Samples | Median (ms) | p95 (ms) |");
+        println!("| --- | --- | ---: | ---: | ---: |");
+        let (_, (venn, count)) = &cases[0];
+        let mut live = Vec::new();
+        for (renderer, binary) in &variants {
+            let mut starts = Vec::new();
+            for _ in 0..10 {
+                let start = Instant::now();
+                let (mut server, mut mcp) = Mcp::start(binary).await;
+                timed_render(&mut mcp, venn, *count).await;
+                starts.push(start.elapsed());
+                drop(mcp);
+                assert!(server.wait().await.unwrap().success());
+            }
+            report_latency(renderer, "fresh process + first Venn render", &mut starts);
+            let (server, mcp) = Mcp::start(binary).await;
+            live.push((renderer, server, mcp));
+        }
+        for (name, (arguments, count)) in &cases {
+            let mut times = vec![Vec::new(); live.len()];
+            for iteration in 0..43 {
+                for offset in 0..live.len() {
+                    let index = (iteration + offset) % live.len();
+                    let elapsed = timed_render(&mut live[index].2, arguments, *count).await;
+                    if iteration >= 3 {
+                        times[index].push(elapsed);
+                    }
+                }
+            }
+            for ((renderer, _, _), times) in live.iter().zip(&mut times) {
+                report_latency(renderer, name, times);
+            }
+        }
+        for (_, mut server, mcp) in live {
+            drop(mcp);
+            assert!(server.wait().await.unwrap().success());
+        }
+    })
+    .await
+    .expect("Mermaid benchmark must finish within four minutes");
 }

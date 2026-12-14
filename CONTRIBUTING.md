@@ -72,6 +72,18 @@ container work and authenticate `gh` when working with pull requests or releases
 
 Use the `cargo-audit` version pinned in the [CI workflow](.github/workflows/ci.yml) for local audit checks. See the [supply-chain policy](SECURITY.md#supply-chain) when updating dependencies or build pins. For a local coverage report, install `cargo-llvm-cov` and run `cargo llvm-cov --locked --html`.
 
+### Mermaid benchmark
+
+Measure the optimized server over MCP stdio with the gallery fixtures:
+
+```bash
+cargo test --release --locked --test mermaid_gallery benchmark_mermaid_gallery -- --ignored --nocapture
+```
+
+Set `MERMAID_BENCH_BASELINE` to an absolute path to a second release binary to compare it on the same machine. To time an already built current release binary, set `MERMAID_BENCH_SERVER` to its absolute path. With that override, the test harness can run in the default Cargo profile.
+
+The benchmark reports median and p95 latency in milliseconds. It measures a fresh process through its first Venn render, then repeated renders of five notes through a running server. A note with multiple Mermaid blocks counts as one request. Timings include MCP serialization and response parsing. Record the build revisions, machine, and transport with the results.
+
 ---
 
 ## For the repo manager

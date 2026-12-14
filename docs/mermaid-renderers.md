@@ -35,3 +35,20 @@ The trial built a pinned Pelago revision offline with Cargo and rendered the [ga
 The server uses Pelago for Mermaid exports and retains the existing SVG metadata format. The MCP vault test rendered and rasterized all 57 diagrams, checked the Markdown image links, and recovered the exact original Mermaid blocks. The numbered stress fixtures retain their saved Obsidian references. The gallery's expected attachments use Pelago.
 
 The flowchart comparison confirmed that both renderers emit the tested class colors, font settings, and link styling. Neither exported the tested raw `themeCSS` rule. A standalone SVG also carries its own styling when displayed as a Markdown image, so Obsidian’s live theme can differ from the export.
+
+## Render latency
+
+Native release builds of Pelago (`07567f6`) and Merman (`8269239`) were timed on the same arm64 Mac over MCP stdio. Each warm case used 40 measured requests after three warm-ups. A multi-diagram note was sent in one request. The table is from the second run.
+
+| Request | Merman median / p95 (ms) | Pelago median / p95 (ms) |
+| --- | ---: | ---: |
+| Fresh server process through first Venn export | 8.93 / 9.87 | 4.92 / 5.49 |
+| Venn | 1.01 / 1.11 | 0.50 / 0.57 |
+| Flowchart gallery | 6.78 / 7.00 | 1.70 / 1.77 |
+| C4 gallery | 3.81 / 3.93 | 1.92 / 2.05 |
+| Regional ingestion stress fixture | 19.35 / 19.79 | 12.28 / 12.56 |
+| Order batch sequence stress fixture | 5.30 / 5.45 | 7.34 / 7.49 |
+
+Pelago was faster in four of the five warm cases. The large sequence fixture took about 38% longer. Fresh-process timings used 10 launches per server. The first run had startup p95 outliers of 1,543 ms for Merman and 1,083 ms for Pelago. The cause is unverified.
+
+These timings compare two Rust renderers. The former TypeScript server and the full Obsidian workflow over Docker HTTP remain unmeasured. [Run the benchmark locally](../CONTRIBUTING.md#mermaid-benchmark).
