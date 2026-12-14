@@ -227,6 +227,12 @@ The Cargo suite includes tool evals, vault snapshots, and tests for both MCP tra
 Snapshots compare Markdown, attachment paths, and embedded Mermaid source. See
 [CONTRIBUTING.md](CONTRIBUTING.md#tests) for individual test commands.
 
+Run `cargo test --locked --test mermaid_gallery`, then open `test-obsidian-vault`
+in Obsidian and select **Mermaid Gallery**. Each fixture note shows the live
+Mermaid block, the approved SVG, and a fresh SVG from the MCP server. CI uploads
+the comparison vault as `obsidian-mermaid-gallery`. Extract the archive and
+open the extracted folder as a vault. [Gallery index](test-obsidian-vault/Mermaid%20Gallery.md)
+
 - [Docker operations and troubleshooting](docs/howto-mcp-docker.md)
 - [Tool inputs, outputs, and schema details](docs/PRD.md#mcp-tools)
 - [Contributing and releasing](CONTRIBUTING.md)

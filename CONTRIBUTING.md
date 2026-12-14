@@ -67,6 +67,7 @@ container work and authenticate `gh` when working with pull requests or releases
 | `cargo test --locked` | all tests |
 | `cargo test --locked --test evals` | tool correctness |
 | `cargo test --locked --test snapshots` | vault fixtures through the real pipeline |
+| `cargo test --locked --test mermaid_gallery` | refresh the Obsidian comparison gallery through MCP |
 | `cargo test --locked --test transports` | stdio subprocess and Streamable HTTP sessions |
 
 Use the `cargo-audit` version pinned in the [CI workflow](.github/workflows/ci.yml) for local audit checks. See the [supply-chain policy](SECURITY.md#supply-chain) when updating dependencies or build pins. For a local coverage report, install `cargo-llvm-cov` and run `cargo llvm-cov --locked --html`.

@@ -31,6 +31,14 @@ jobs:
       - run: cargo fetch --locked
       - run: cargo clippy --frozen --all-targets -- -D warnings
       - run: cargo test --frozen
+      - name: Package the Obsidian gallery
+        run: tar -czf "$RUNNER_TEMP/mermaid-gallery.tar.gz" -C test-obsidian-vault 'Mermaid Gallery.md' mermaid
+      - name: Upload the Obsidian gallery
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: obsidian-mermaid-gallery
+          path: ${{ runner.temp }}/mermaid-gallery.tar.gz
+          if-no-files-found: error
 
   docker:
     needs: audit

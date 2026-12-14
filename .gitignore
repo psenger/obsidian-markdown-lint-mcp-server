@@ -27,3 +27,7 @@ coverage/
 # Obsidian machine-specific session state in the test vault. The vault's
 # app/appearance/plugin config stays tracked; only the volatile workspace does not.
 test-obsidian-vault/.obsidian/workspace*.json
+
+# Fresh Mermaid exports displayed in the Obsidian test gallery.
+/test-obsidian-vault/mermaid/**/generated.svg
+/test-obsidian-vault/mermaid/**/generated/

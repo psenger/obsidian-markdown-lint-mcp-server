@@ -18,7 +18,7 @@ Merman’s visual fidelity was unacceptable for Obsidian-style exports. The expo
 
 ## Initial Pelago trial
 
-The trial built a pinned Pelago revision offline with Cargo and rendered the [original stress fixtures](../test-obsidian-vault/original/mermaid-stress). All **55 diagrams** produced parseable SVGs containing drawing elements, including 43 gallery diagrams and 12 numbered stress diagrams. This was a direct renderer trial. The server and Docker integration were outside the test. [Trial revision](https://github.com/lazy-mutex/pelago/tree/12676af43b6e9cd5046f5af0403a3666329eb001)
+The trial built a pinned Pelago revision offline with Cargo and rendered the [gallery and stress fixtures](../test-obsidian-vault/Mermaid%20Gallery.md). All **55 diagrams** produced parseable SVGs containing drawing elements, including 43 gallery diagrams and 12 numbered stress diagrams. This was a direct renderer trial. The server and Docker integration were outside the test. [Trial revision](https://github.com/lazy-mutex/pelago/tree/12676af43b6e9cd5046f5af0403a3666329eb001)
 
 | Fixture | What the comparison showed |
 | --- | --- |

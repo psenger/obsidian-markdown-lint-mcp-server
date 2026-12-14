@@ -261,7 +261,7 @@ fn agentflow_group_title_sits_inside_the_upper_left_corner() {
 
 #[test]
 fn venn_places_the_third_circle_below_and_wraps_overlap_labels() {
-    let content = include_str!("../test-obsidian-vault/original/mermaid-gallery/venn.md");
+    let content = include_str!("../test-obsidian-vault/mermaid/venn/venn.md");
     let result =
         render_mermaid_diagrams(content, "attachments", "Venn", Theme::Default, "white").unwrap();
     assert!(result.errors.is_empty(), "{:?}", result.errors);
