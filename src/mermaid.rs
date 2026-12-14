@@ -1,19 +1,16 @@
 use std::{collections::HashMap, ops::Range};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use merman::{DiagramFamilyId, MermaidConfig, Renderer, theme::parse_css_color};
+use merman_model::css_color::parse_rgba8;
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag};
 use roxmltree::Document;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::front_matter::FrontMatter;
 
 const MERMAID_NS: &str = "http://mermaid.js.org/";
-const SVG_NS: &str = "http://www.w3.org/2000/svg";
-const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 
 #[derive(Clone, Copy, Default, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -23,17 +20,6 @@ pub enum Theme {
     Dark,
     Neutral,
     Forest,
-}
-
-impl Theme {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Dark => "dark",
-            Self::Neutral => "neutral",
-            Self::Forest => "forest",
-        }
-    }
 }
 
 #[derive(Debug, Serialize)]
@@ -94,16 +80,32 @@ pub fn render_mermaid_diagrams(
         });
     }
 
-    let background = parse_css_color(background).ok_or("Expected a CSS background color")?;
-    let renderer = Renderer::builder()
-        .with_site_config(MermaidConfig::from_value(json!({
-            "theme": theme.name(),
-            "securityLevel": "strict",
-            "htmlLabels": false,
-        })))
-        .with_background(background)
-        .build()
-        .map_err(|error| error.to_string())?;
+    let [red, green, blue, alpha] =
+        parse_rgba8(background).ok_or("Expected a CSS background color")?;
+    let fill = format!("#{red:02X}{green:02X}{blue:02X}");
+    let mut render_theme = match theme {
+        Theme::Dark => pelago::Theme::dark(),
+        Theme::Neutral => pelago::Theme {
+            series: [
+                "#555555", "#777777", "#999999", "#424242", "#686868", "#888888", "#a6a6a6",
+                "#333333",
+            ]
+            .map(|color| Some(color.into())),
+            ..Default::default()
+        },
+        Theme::Forest => pelago::Theme {
+            series: [
+                "#357a38", "#4c7b52", "#8b7425", "#236859", "#738742", "#5c8c56", "#925f35",
+                "#416344",
+            ]
+            .map(|color| Some(color.into())),
+            ..Default::default()
+        },
+        Theme::Default => pelago::Theme::default(),
+    };
+    if alpha == u8::MAX {
+        render_theme.bg = Some(fill.clone());
+    }
     let slug = slugify(document_title);
     let mut type_counts = HashMap::<String, usize>::new();
     let mut svgs = Vec::new();
@@ -112,17 +114,22 @@ pub fn render_mermaid_diagrams(
     let mut cursor = 0;
 
     for (block_index, (range, source)) in blocks.enumerate() {
-        let rendered = renderer.render_svg(source);
-        let family = diagram_type(
-            source,
-            rendered.as_ref().ok().map(|svg| svg.evidence().family_id()),
-        );
+        let options = pelago::RenderOptions {
+            id_prefix: Some(format!("diagram-{slug}-{block_index}")),
+            max_width: Some(1250.0),
+            links: Some(false),
+            images: Some(false),
+            theme: render_theme.clone(),
+            ..Default::default()
+        };
+        let rendered = pelago::render(source, &options);
+        let family = diagram_type(source, rendered.as_ref().ok().map(|svg| svg.diagram));
         let number = type_counts.entry(family.clone()).or_default();
         *number += 1;
 
         match rendered
             .map_err(|error| error.to_string())
-            .and_then(|svg| embed_source(svg.svg(), source))
+            .and_then(|svg| embed_source(&svg.svg, source, &fill, alpha))
         {
             Ok(svg) => {
                 let filename = format!("{family}-{number}.svg");
@@ -178,7 +185,7 @@ fn mermaid_fence(content: &str, range: Range<usize>) -> Option<(Range<usize>, &s
     ))
 }
 
-fn diagram_type(source: &str, family: Option<DiagramFamilyId>) -> String {
+fn diagram_type(source: &str, family: Option<&str>) -> String {
     let header = source
         .split_whitespace()
         .next()
@@ -199,7 +206,7 @@ fn diagram_type(source: &str, family: Option<DiagramFamilyId>) -> String {
         {
             other
         }
-        _ => family.map_or("diagram", DiagramFamilyId::as_str),
+        _ => family.unwrap_or("diagram"),
     };
     name.into()
 }
@@ -225,7 +232,7 @@ fn slugify(title: &str) -> String {
     }
 }
 
-fn embed_source(svg: &str, source: &str) -> Result<String, String> {
+fn embed_source(svg: &str, source: &str, fill: &str, alpha: u8) -> Result<String, String> {
     let doc = Document::parse(svg).map_err(|error| format!("Invalid rendered SVG: {error}"))?;
     let root = doc.root_element();
     let first_child = root
@@ -237,20 +244,23 @@ fn embed_source(svg: &str, source: &str) -> Result<String, String> {
         "{}\n<metadata>\n  <mermaid:source xmlns:mermaid=\"{MERMAID_NS}\" encoding=\"base64\">{encoded}</mermaid:source>\n</metadata>",
         &svg[..offset],
     );
-    let mut cursor = offset;
-    for node in root.descendants().filter(|node| {
-        node.has_tag_name((SVG_NS, "text"))
-            && node.attribute((XML_NS, "space")).is_none()
-            && svg[node.range().start..].starts_with("<text")
-    }) {
-        // Merman puts the space between words at the start of the next tspan.
-        // Some SVG viewers strip that space unless the text element preserves it.
-        let name_end = node.range().start + "<text".len();
-        output.push_str(&svg[cursor..name_end]);
-        output.push_str(" xml:space=\"preserve\"");
-        cursor = name_end;
+    if alpha != 0
+        && let Some(view_box) = root.attribute("viewBox")
+    {
+        let bounds = view_box
+            .split_ascii_whitespace()
+            .map(str::parse::<f64>)
+            .collect::<Result<Vec<_>, _>>();
+        if let Ok(bounds) = bounds
+            && let [x, y, width, height] = bounds.as_slice()
+        {
+            let opacity = f64::from(alpha) / f64::from(u8::MAX);
+            output.push_str(&format!(
+                r#"<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{fill}" fill-opacity="{opacity}" aria-hidden="true"/>"#
+            ));
+        }
     }
-    output.push_str(&svg[cursor..]);
+    output.push_str(&svg[offset..]);
     Ok(output)
 }
 

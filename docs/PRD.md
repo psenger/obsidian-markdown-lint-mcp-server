@@ -56,7 +56,7 @@ override through `OBSIDIAN_MCP_HTTP_PORT`.
 
 ### Runtime
 
-**Rust.** Cargo builds one executable with the Rust MCP SDK, rumdl, JSON Schema validation, and Merman.
+**Rust.** Cargo builds one executable with the Rust MCP SDK, rumdl, JSON Schema validation, and Pelago.
 
 ### Isolation model
 
@@ -230,7 +230,7 @@ at `http://127.0.0.1:3000/mcp`.
 | Stdio and optional Streamable HTTP | Claude Code can start a process per session or connect to a shared server |
 | Rust | Cargo builds and tests the server using one toolchain |
 | Content-in/content-out | Avoids volume mounts; preserves container isolation |
-| Merman | Mermaid diagrams render directly to SVG inside the server process |
+| Pelago | Mermaid diagrams render directly to standalone SVG inside the server process |
 | Base64 in `<metadata>` over CDATA/attributes | Whitespace-safe; XML attribute normalization corrupts Mermaid source |
 | Schemas as tool arguments | Stateless server; schemas can be updated without restart |
 | GitHub-style `![](path.svg)` over Obsidian `![[]]` | Portable; renders in GitHub, standard viewers, and Obsidian |

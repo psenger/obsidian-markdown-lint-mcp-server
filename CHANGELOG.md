@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **mermaid**: Switched to Pelago for SVG layouts closer to Obsidian, including Venn overlaps and Event modeling labels. Existing SVG attachments still support Mermaid source recovery. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **runtime**: Ported the MCP server, tools, and test suites to Rust. The Docker image builds a native executable and renders Mermaid directly. Cargo now manages build dependencies, CI, and releases. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **docker**: Compose and the repository's Claude Code configuration now use one shared HTTP server by default. Set `OBSIDIAN_MCP_HTTP_PORT` to choose a different loopback port. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **deps**: The final TypeScript revision replaced ts-jest and ts-node to support TypeScript 7 before the Rust migration. ([#57](https://github.com/psenger/obsidian-markdown-lint-mcp-server/pull/57))

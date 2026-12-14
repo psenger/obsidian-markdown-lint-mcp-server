@@ -89,4 +89,4 @@ JSON Schema files live in `.schemas/`. Each maps to a `type` field value:
 - Tool evals live in `tests/evals.rs` and read `tests/evals/fixtures/`.
 - Vault snapshots live in `tests/snapshots.rs`.
 - `tests/transports.rs` drives the stdio executable and the HTTP session lifecycle.
-- `src/lint.rs` adapts Markdownlint rule settings to rumdl. `src/validate.rs` validates schemas offline. `src/mermaid.rs` calls Merman and writes the existing SVG metadata format.
+- `src/lint.rs` adapts Markdownlint rule settings to rumdl. `src/validate.rs` validates schemas offline. `src/mermaid.rs` calls Pelago and writes the existing SVG metadata format.

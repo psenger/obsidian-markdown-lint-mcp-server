@@ -159,11 +159,6 @@ async fn stdio_discovers_and_calls_all_four_tools_then_exits_on_eof() {
                                             .filter_map(|child| child.text())
                                             .collect::<String>()
                                             == label
-                                        && (!label.contains(' ')
-                                            || node.attribute((
-                                                "http://www.w3.org/XML/1998/namespace",
-                                                "space",
-                                            )) == Some("preserve"))
                                 }),
                                 "missing native SVG text for {label}"
                             );
