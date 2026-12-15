@@ -30,7 +30,10 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo fetch --locked
       - run: cargo clippy --frozen --all-targets -- -D warnings
-      - run: cargo test --frozen
+      - run: rustup component add llvm-tools-preview
+      - run: cargo install cargo-llvm-cov --version '=0.9.4' --locked
+      - name: Test and enforce 95% coverage
+        run: cargo llvm-cov --frozen --fail-under-lines 95 --fail-under-functions 95
       - name: Package the Obsidian gallery
         run: tar -czf "$RUNNER_TEMP/mermaid-gallery.tar.gz" -C test-obsidian-vault 'Mermaid Gallery.md' mermaid
       - name: Upload the Obsidian gallery

@@ -81,7 +81,10 @@ pub fn lint_markdown(
     let mut errors = Vec::with_capacity(warnings.len());
     for warning in warnings {
         let id = warning.rule_name.as_deref().unwrap_or("");
-        let rule = primary_alias(id).map_or_else(|| id.to_owned(), |alias| format!("{id}/{alias}"));
+        let rule = match primary_alias(id) {
+            Some(alias) => format!("{id}/{alias}"),
+            None => id.to_owned(),
+        };
         let context = lines
             .get(warning.line.saturating_sub(1))
             .map(|line| {

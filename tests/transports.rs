@@ -10,7 +10,7 @@ use obsidian_markdown_lint_mcp_server::server::http_router;
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use serde_json::{Value, json};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
     time::timeout,
 };
@@ -204,6 +204,97 @@ async fn stdio_exits_cleanly_when_stdin_is_already_closed() {
     );
 }
 
+#[tokio::test]
+async fn executable_reports_help_version_and_invalid_configuration() {
+    timeout(TIMEOUT, async {
+        for (argument, expected) in [
+            ("--help", "[--http]"),
+            ("--version", env!("CARGO_PKG_VERSION")),
+        ] {
+            let result = Command::new(BINARY).arg(argument).output().await.unwrap();
+            assert!(result.status.success());
+            let output = String::from_utf8(result.stdout).unwrap();
+            assert!(output.contains(SERVER_NAME) && output.contains(expected));
+        }
+
+        let result = Command::new(BINARY)
+            .arg("--unknown")
+            .output()
+            .await
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(
+            String::from_utf8(result.stderr)
+                .unwrap()
+                .contains("Unknown arguments")
+        );
+
+        let result = Command::new(BINARY)
+            .arg("--http")
+            .env_remove("MCP_BIND_ADDRESS")
+            .env("PORT", "invalid")
+            .output()
+            .await
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(
+            String::from_utf8(result.stderr)
+                .unwrap()
+                .contains("InvalidDigit")
+        );
+    })
+    .await
+    .expect("executable reports argument and configuration results");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn http_executable_serves_loopback_and_shuts_down_on_sigterm() {
+    timeout(TIMEOUT, async {
+        let mut child = Command::new(BINARY)
+            .arg("--http")
+            .env_remove("MCP_BIND_ADDRESS")
+            .env("PORT", "0")
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let mut stderr = BufReader::new(child.stderr.take().unwrap()).lines();
+        let ready = stderr.next_line().await.unwrap().expect("HTTP listen address");
+        let address = ready
+            .strip_prefix(&format!("{SERVER_NAME} listening at http://"))
+            .and_then(|rest| rest.strip_suffix("/mcp"))
+            .unwrap_or_else(|| panic!("Unexpected HTTP startup: {ready}"));
+        assert!(address.starts_with("127.0.0.1:"));
+
+        let mut connection = tokio::net::TcpStream::connect(address).await.unwrap();
+        let body = initialize().to_string();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        connection.write_all(request.as_bytes()).await.unwrap();
+        let mut response = String::new();
+        connection.read_to_string(&mut response).await.unwrap();
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        let event = response.lines()
+            .filter_map(|line| line.strip_prefix("data:"))
+            .find(|data| !data.trim().is_empty())
+            .expect("JSON-RPC SSE event");
+        assert_initialize(&serde_json::from_str(event).unwrap());
+
+        let signal = Command::new("kill")
+            .args(["-TERM", &child.id().unwrap().to_string()])
+            .status()
+            .await
+            .unwrap();
+        assert!(signal.success());
+        assert!(child.wait().await.unwrap().success());
+    })
+    .await
+    .expect("HTTP executable initializes and exits cleanly after SIGTERM");
+}
+
 async fn http(
     app: &Router,
     method: Method,
@@ -350,4 +441,34 @@ async fn http_rejects_foreign_host_or_browser_origin() {
             StatusCode::FORBIDDEN
         );
     }
+}
+
+#[tokio::test]
+async fn http_reports_a_render_error_without_ending_the_session() {
+    let app = http_router(StreamableHttpServerConfig::default());
+    let response = rpc_http(&app, None, initialize()).await;
+    let session = response.headers()["mcp-session-id"]
+        .to_str()
+        .unwrap()
+        .to_owned();
+    assert_initialize(&sse_payload(response).await);
+    assert_eq!(
+        rpc_http(&app, Some(&session), initialized()).await.status(),
+        StatusCode::ACCEPTED
+    );
+    let request = call_tool(
+        3,
+        "render_mermaid_diagrams",
+        json!({
+            "content": format!("{fence}mermaid\n{FLOWCHART_SOURCE}{fence}\n", fence = "```"),
+            "attachments_dir": "attachments", "document_title": "Test", "background": "not a color",
+        }),
+    );
+    let response = sse_payload(rpc_http(&app, Some(&session), request).await).await;
+    assert_eq!(response["result"]["isError"], true);
+    assert_eq!(
+        response["result"]["content"][0]["text"],
+        "Expected a CSS background color"
+    );
+    assert_tool_list(&sse_payload(rpc_http(&app, Some(&session), list_tools()).await).await);
 }

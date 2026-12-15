@@ -393,10 +393,29 @@ fn replaces_existing_front_matter_marker_and_uses_untitled_slug() {
 }
 
 #[test]
+fn rendering_preserves_an_existing_source_marker_and_front_matter_comments() {
+    let front_matter = "\u{feff}---\n# Keep this comment\nmermaid_svg_source: 'base64-embedded'\ntitle: Ticket desk\n---\n";
+    let content = format!("{front_matter}\n```mermaid\nflowchart LR\nA --> B\n```\n");
+    let result = render_mermaid_diagrams(
+        &content,
+        "attachments",
+        "Ticket desk",
+        Theme::Default,
+        "white",
+    )
+    .unwrap();
+    assert!(result.errors.is_empty());
+    assert_eq!(result.svgs.len(), 1);
+    assert!(result.modified_content.starts_with(front_matter));
+}
+
+#[test]
 fn rejects_missing_or_malformed_embedded_source() {
     for svg in [
         "",
+        "<html/>",
         "<svg><metadata/></svg>",
+        "<svg><metadata><m:source xmlns:m=\"http://mermaid.js.org/\" encoding=\"base64\"/></metadata></svg>",
         "<svg><metadata><mermaid:source xmlns:mermaid=\"http://mermaid.js.org/\" encoding=\"base64\">%%%invalid</mermaid:source></metadata></svg>",
     ] {
         let result = extract_mermaid_from_svg(svg);

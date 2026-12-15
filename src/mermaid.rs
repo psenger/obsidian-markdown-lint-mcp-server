@@ -296,3 +296,7 @@ pub fn extract_mermaid_from_svg(svg: &str) -> ExtractResult {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/mermaid.rs"]
+mod tests;

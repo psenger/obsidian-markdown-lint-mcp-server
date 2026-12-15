@@ -42,10 +42,12 @@ async fn serve_stdio() -> Result<(), Box<dyn Error>> {
 
 async fn serve_http() -> Result<(), Box<dyn Error>> {
     let address = env::var("MCP_BIND_ADDRESS")
-        .unwrap_or_else(|_| "127.0.0.1".into())
+        .as_deref()
+        .unwrap_or("127.0.0.1")
         .parse::<IpAddr>()?;
     let port = env::var("PORT")
-        .unwrap_or_else(|_| "3000".into())
+        .as_deref()
+        .unwrap_or("3000")
         .parse::<u16>()?;
     let listener = TcpListener::bind((address, port)).await?;
     let config = StreamableHttpServerConfig::default();

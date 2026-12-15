@@ -70,7 +70,9 @@ container work and authenticate `gh` when working with pull requests or releases
 | `cargo test --locked --test mermaid_gallery` | refresh the Obsidian comparison gallery through MCP |
 | `cargo test --locked --test transports` | stdio subprocess and Streamable HTTP sessions |
 
-Use the `cargo-audit` version pinned in the [CI workflow](.github/workflows/ci.yml) for local audit checks. See the [supply-chain policy](SECURITY.md#supply-chain) when updating dependencies or build pins. For a local coverage report, install `cargo-llvm-cov` and run `cargo llvm-cov --locked --html`.
+Use the tool versions pinned in the [CI workflow](.github/workflows/ci.yml). CI requires at least 95% line coverage and 95% function coverage for application code. Install the matching LLVM tools with `rustup component add llvm-tools-preview`, then run `cargo llvm-cov --locked --fail-under-lines 95 --fail-under-functions 95`. Add `--html` for a local report. The HTTP executable test uses an ephemeral loopback port.
+
+See the [supply-chain policy](SECURITY.md#supply-chain) when updating dependencies or build pins.
 
 ### Mermaid benchmark
 

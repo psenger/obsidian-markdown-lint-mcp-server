@@ -165,3 +165,7 @@ async fn run_tool<T: Serialize>(
         ))]),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/server.rs"]
+mod tests;
