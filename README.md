@@ -12,7 +12,7 @@
 
 ---
 
-Use Claude Code to lint Obsidian notes, validate YAML front matter, and convert Mermaid diagrams to editable SVG attachments. Claude Code handles vault file access and passes content to the server. Run the Rust executable directly or use Docker.
+Connect an MCP client to lint Obsidian notes, validate YAML front matter, and export Mermaid diagrams as editable SVGs. The client reads and writes vault files. The Rust server processes the content it receives and runs as a native executable or in Docker.
 
 ## Tools
 
@@ -38,22 +38,24 @@ docker compose port obsidian-markdown-lint-mcp-http 3000
 ```
 
 Run these commands from the repository with Docker running. Compose starts one Streamable
-HTTP server that Codex and Claude Code can share. Docker starts it again when Docker restarts,
+HTTP server that multiple MCP clients can share. Docker starts it again when Docker restarts,
 unless you stopped the service. The default host port is `3000`. Set
 `OBSIDIAN_MCP_HTTP_PORT` in the repository's `.env` if you need a different port.
 
-Use the port printed by Compose to register the same URL in both clients. Run the Claude Code
-command from your vault root. [Install Claude Code](https://code.claude.com/docs/en/setup)
+Use the port printed by Compose in your client's Streamable HTTP URL. Run the command for
+your client. For Claude Code local scope, run it from the vault root.
 
 ```bash
+# Codex
 codex mcp add obsidian-markdown-lint --url http://127.0.0.1:3000/mcp
+
+# Claude Code
 claude mcp add --transport http --scope local obsidian-markdown-lint http://127.0.0.1:3000/mcp
 ```
 
-The [repository configuration](.mcp.json) tells Claude Code to use the default HTTP URL when
-you open this checkout. If you select a custom port, use that port in both registration commands.
-See the [Docker guide](docs/howto-mcp-docker.md#run-a-shared-streamable-http-server) for port
-selection and replacing an older stdio registration.
+Other MCP clients can use `http://127.0.0.1:3000/mcp` as their Streamable HTTP endpoint.
+For a custom port or an existing stdio registration, see the [Docker guide](docs/howto-mcp-docker.md#run-a-shared-streamable-http-server).
+[Codex MCP setup](https://developers.openai.com/codex/mcp) · [Claude Code MCP setup](https://code.claude.com/docs/en/mcp)
 
 ### Native executable on macOS or Linux
 
@@ -67,34 +69,38 @@ Install Rust through rustup before running Cargo. The repository's
 use `xcode-select --install` on macOS or install your Linux distribution's C toolchain, such as
 `build-essential` on Ubuntu. [Rust installation guide](https://doc.rust-lang.org/book/ch01-01-installation.html)
 
-The install command places the executable at a stable path. Register it from the vault root
-to run it over stdio.
+Register the executable as a stdio server using the command for your client. For Claude Code
+local scope, run it from the vault root.
 
 ```bash
+# Codex
+codex mcp add obsidian-markdown-lint -- "$HOME/.local/bin/obsidian-markdown-lint-mcp-server"
+
+# Claude Code
 claude mcp add --transport stdio --scope local obsidian-markdown-lint \
   -- "$HOME/.local/bin/obsidian-markdown-lint-mcp-server"
 ```
 
-Local scope keeps the machine-specific executable path in your Claude Code settings for this vault.
+For another MCP client, use the same absolute executable path as its stdio launch command.
 
 ### Check the connection
 
 ```bash
+# Codex
+codex mcp get obsidian-markdown-lint
+
+# Claude Code
 claude mcp get obsidian-markdown-lint
 ```
 
-Run this from the vault root. If a project-scoped entry is pending approval, open Claude Code in
-the vault and approve it. Use `/mcp` inside Claude Code to see the connection status and the four
-registered tools. Use `--scope user` when registering if you want the server available in every
-project. [Claude Code MCP setup and status](https://code.claude.com/docs/en/mcp#server-status)
-
-Ask Claude Code to lint a note you already have, report the findings, and leave the file as it is.
-This checks that Claude can read a vault file and call `lint_markdown`.
+Open a new client session in your vault. Approve the server if the client prompts you.
+Ask the client to lint an existing note, report the findings, and leave the file as it is.
+This checks that the client can read the note and call `lint_markdown`.
 
 ## Choosing a transport
 
-Stdio gives each client session its own process. Streamable HTTP lets all your Codex and
-Claude Code sessions connect to one running server. To run a container per session, follow the
+Stdio gives each client session its own process. Streamable HTTP lets multiple clients share
+one running server. To start a container per session, follow the
 [Docker stdio setup](docs/howto-mcp-docker.md#build-and-register-stdio).
 
 For native HTTP, run the installed binary in a terminal.
@@ -111,7 +117,7 @@ shared Docker setup.
 
 ### Vault layout
 
-Place the configuration files you want Claude Code to use at the vault root:
+Place the configuration files you want your client to use at the vault root:
 
 ```
 vault/
@@ -127,32 +133,50 @@ vault/
     brainstorming.json
 ```
 
-Copy the needed files from [`.schemas/`](.schemas/) into `.schemas/` in your vault. Each note schema is self-contained. Keep any local schema customizations when updating. The optional [test-vault lint config](test-obsidian-vault/.markdownlint.json) is a starting point for `.markdownlint.json`.
+Copy any bundled schemas you want from [`.schemas/`](.schemas/) into your vault. You can edit them or add your own. The optional [test-vault lint config](test-obsidian-vault/.markdownlint.json) is a starting point for `.markdownlint.json`.
 
-### CLAUDE.md for your vault
+### Shared vault instructions
 
-Add these instructions to your vault's `CLAUDE.md` if you want Claude Code to process notes on
-request.
+Save the following optional instructions as `AGENTS.md` in your vault root. Codex reads it as
+project guidance. For other clients, select the file as project guidance or paste its contents
+into a session. [Codex project instructions](https://developers.openai.com/codex/guides/agents-md)
 
 ````markdown
 ## Process a vault note
 
-1. Read the requested note. Read .markdownlint.json if present and pass it as
-   config to lint_markdown. Use fixed_content as the input for the next step.
-2. Read the front matter's type field and pass the corresponding
-   .schemas/{type}.json object to validate_front_matter. Report any schema failures.
-3. For a Mermaid render, pass the current Markdown, attachments_dir="attachments",
-   and the document title to render_mermaid_diagrams. Pass mermaid_theme as theme
-   and mermaid_background as background when those front matter keys are present.
-4. Report lint, schema, and render findings. When the user requests file changes,
-   parse the complete tool response as JSON and base64-decode each svgs[].data.
-   Verify the decoded byte count equals svgs[].byte_length, then write those
-   bytes to the vault-relative svgs[].path. Save modified_content after all
-   linked attachments have been written. Use fixed_content after linting alone.
+Make sure the Obsidian Markdown Lint MCP server is connected and you can read
+the vault. If the tools are unavailable, report the connection problem.
 
-To edit a rendered diagram, read the SVG and pass it to extract_mermaid_from_svg.
-Replace the image link with its returned mermaid_block, edit it, and render again.
+1. Read the requested note and perform the operations the user asked for.
+   Write changes only when the user requests them.
+2. For linting, call `lint_markdown` with the note as `content`. If the vault
+   has `.markdownlint.json`, pass its parsed object as `config`. Report the
+   findings and use `fixed_content` for subsequent requested steps or a lint-only save.
+3. For validation, read `type` from the current front matter and load
+   `.schemas/{type}.json` from the vault. Call `validate_front_matter` with the
+   Markdown as `content` and the parsed schema as `schema`. Report a missing
+   type, missing schema, or validation errors.
+4. For Mermaid export, call `render_mermaid_diagrams` with the current Markdown
+   as `content`, `attachments_dir` set to `attachments`, and `document_title`
+   set to the note title or filename stem. Pass `mermaid_theme` as `theme` and
+   `mermaid_background` as `background` when those front matter keys are present.
+   Report tool errors and any failed blocks listed in `errors`.
+5. When saving a render, base64-decode each `svgs[].data` and verify its byte
+   count against `svgs[].byte_length`. Write it to `svgs[].path` relative to the
+   vault root. Save `modified_content` only after all returned attachments are written.
+
+To edit a rendered diagram, read the SVG and pass it as `svg_content` to
+`extract_mermaid_from_svg`. Use the returned `mermaid_block` to restore the
+Mermaid source in place of the image link, then edit or render again as requested.
 ````
+
+For Claude Code, add this line to `CLAUDE.md` next to `AGENTS.md` if your session does not load
+`AGENTS.md` directly. If `CLAUDE.md` already exists, keep its contents and add the import.
+[Claude Code project instructions](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools)
+
+```markdown
+@AGENTS.md
+```
 
 The render tool accepts `default`, `dark`, `neutral`, or `forest` for `theme` and a CSS color
 or `transparent` for `background`. It defaults to the default theme and a white background.
@@ -161,9 +185,11 @@ one diagram renders successfully.
 
 ## Front matter schemas
 
-Seven note types are supported. Each schema lives at `.schemas/{type}.json`.
+Use the seven bundled schemas as a starting point. Adapt them or create your own JSON Schema Draft 7 files to match the notes in your vault. For example, save `.schemas/research-log.json` for notes with `type: research-log`, then configure your MCP client to pass that schema to `validate_front_matter`.
 
-| Type | Extra required fields |
+`validate_front_matter` uses the schema object the client supplies. The `.schemas/{type}.json` layout is a convention your client can use to select the file.
+
+| Bundled note type | Extra required fields |
 |---|---|
 | `article` | core only |
 | `how-to` | core only |
@@ -173,9 +199,9 @@ Seven note types are supported. Each schema lives at `.schemas/{type}.json`.
 | `meeting` | `meeting_date`, `attendees` (array, min 1) |
 | `brainstorming` | core only |
 
-Core required fields on every type: `type`, `title`, `author`, `category`, `tags`, `description`, `summary`, `status`, `version`, `date_created`, `date_updated`.
+All seven bundled schemas require `type`, `title`, `author`, `category`, `tags`, `description`, `summary`, `status`, `version`, `date_created`, and `date_updated`. Your custom schema defines its own required fields and constraints.
 
-The `type` field is the discriminator. Claude reads it from the front matter to select the right schema file before calling `validate_front_matter`.
+Validation runs offline. Keep `$ref` targets inside the schema you pass to the tool.
 
 ## Mermaid attachments
 
@@ -200,7 +226,7 @@ Mermaid bytes so `extract_mermaid_from_svg` can recover the source with its inde
 - **Native:** Install the Rust executable. Update any MCP entry that launches the old Node
   command to use the new executable path. Start it with `--http` if you use native HTTP.
 
-Start a new Claude Code session after changing the install or MCP configuration. To refresh
+Start a new client session after changing the install or MCP configuration. To refresh
 an installed Rust binary from a newer checkout at the same package version, run:
 
 ```bash
