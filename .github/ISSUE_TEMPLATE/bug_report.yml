@@ -32,7 +32,7 @@ body:
     id: version
     attributes:
       label: Version / commit
-      description: The package.json version, git commit, or image tag you ran.
+      description: The server version, git commit, or image tag you ran.
     validations:
       required: true
   - type: dropdown
@@ -41,7 +41,9 @@ body:
       label: How are you running it?
       options:
         - Docker image via Claude Code (stdio)
-        - Compiled functions directly (npm)
+        - Native executable via Claude Code (stdio)
+        - Streamable HTTP server
+        - Cargo tests
         - Other (describe above)
     validations:
       required: true
@@ -49,7 +51,7 @@ body:
     id: env
     attributes:
       label: Environment
-      description: OS, Docker version, Node version, Claude Code version.
-      placeholder: macOS 15, Docker 27, Node 22, Claude Code ...
+      description: OS and architecture. Include your Docker, Rust, or MCP client version as applicable.
+      placeholder: macOS arm64, rustc --version, Claude Code version
     validations:
       required: false

@@ -1,0 +1,30 @@
+[package]
+name = "obsidian-markdown-lint-mcp-server"
+version = "0.2.0"
+edition = "2024"
+description = "MCP server for Markdown linting, front matter validation, and Mermaid SVG rendering"
+license = "MIT"
+authors = ["Philip Senger"]
+repository = "https://github.com/psenger/obsidian-markdown-lint-mcp-server"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.22"
+jsonschema = { version = "0.65", default-features = false }
+merman-model = { version = "=0.12.3", default-features = false }
+pelago = { git = "https://github.com/lazy-mutex/pelago.git", rev = "12676af43b6e9cd5046f5af0403a3666329eb001" }
+pulldown-cmark = { version = "0.13", default-features = false }
+rmcp = { version = "3.13", default-features = false, features = ["macros", "server", "transport-io", "transport-streamable-http-server"] }
+roxmltree = "0.21"
+rumdl = { version = "0.4.2", default-features = false }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-saphyr = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["process", "time"] }
+tower = { version = "0.5", features = ["util"] }

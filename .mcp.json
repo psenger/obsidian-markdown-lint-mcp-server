@@ -1,15 +1,8 @@
 {
   "mcpServers": {
     "obsidian-markdown-lint": {
-      "type": "stdio",
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "obsidian-markdown-lint-mcp"
-      ],
-      "env": {}
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp"
     }
   }
 }

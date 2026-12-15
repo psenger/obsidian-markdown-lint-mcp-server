@@ -7,11 +7,11 @@ description: >
   phases depending on context: WRAP UP (on a feature branch with committed work,
   runs the test gates, updates CHANGELOG and README, commits, pushes, opens a draft
   PR) and CUT RELEASE (on main after a merge, determines the semver bump, bumps
-  package.json, rolls the CHANGELOG version section, tags, pushes, creates a GitHub
+  Cargo.toml, rolls the CHANGELOG version section, tags, pushes, creates a GitHub
   draft release). Use when the user says "ship this", "I'm done", "create a PR",
   "cut a release", "tag a release", "wrap this up", or "release it". Always checks
   GitHub auth first. Load the conventions skill for commit and PR formatting rules.
-allowed-tools: Read, Edit, Bash(git *), Bash(gh *), Bash(npm *), mcp__github__get_me, mcp__github__create_pull_request, mcp__github__pull_request_read, mcp__github__list_releases, mcp__github__get_latest_release
+allowed-tools: Read, Edit, Bash(git *), Bash(gh *), Bash(cargo *), mcp__github__get_me, mcp__github__create_pull_request, mcp__github__pull_request_read, mcp__github__list_releases, mcp__github__get_latest_release
 ---
 
 # Release
@@ -57,11 +57,12 @@ If the tree is dirty, stop: *"You have uncommitted changes. Commit or stash them
 
 Confirm the change is green before opening a PR (CONTRIBUTING requires it):
 ```bash
-npm run build
-npm test
-npm run eval
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo audit
 ```
-`npm run snapshot` needs a real Chromium; run it if one is available, otherwise note it as not run. If any gate fails, stop and report.
+`cargo test --locked` runs the transport, eval, and vault snapshot tests. If any gate fails, stop and report.
 
 ### Step 3: Detect what changed
 
@@ -69,7 +70,7 @@ npm run eval
 git diff main...HEAD --name-only
 ```
 Determine:
-- **New tool or capability** (changes in `src/tools/`, `src/create-server.ts`, or a new file under `src/`) → `### Added`, `feat`
+- **New tool or capability** (changes to tool implementations or MCP registration under `src/`) → `### Added`, `feat`
 - **Changed behavior** of an existing tool → `### Changed`
 - **Bug fix** → `### Fixed`, `fix`
 - **Security fix** (dependency or audit) → `### Security`
@@ -116,11 +117,10 @@ Closes #<issue-number>
 
 ## Checklist
 - [x] Branched from `main` and kept the change focused
-- [x] `npm run build` passes
-- [x] `npm test` passes (coverage thresholds met)
-- [x] `npm run eval` passes
-- [ ] `npm run snapshot` passes (or N/A, explained above)
-- [x] `npm audit` shows no new advisories
+- [x] `cargo fmt --all --check` passes
+- [x] `cargo clippy --locked --all-targets -- -D warnings` passes
+- [x] `cargo test --locked` passes
+- [x] `cargo audit` shows no new advisories
 - [ ] Tests added or updated for the change
 - [ ] Docs updated (README / CONTRIBUTING / CHANGELOG) if behavior changed
 EOF
@@ -157,14 +157,15 @@ Apply semver rules (from `conventions`):
 - `feat` → **minor**
 - `fix`, `chore`, `docs`, `refactor`, `test` → **patch**
 
-If there is no previous tag, this is the first release; default to the current `package.json` version (e.g. `0.1.0`) unless the commits justify higher.
+If there is no previous tag, this is the first release; default to the current `Cargo.toml` version (e.g. `0.1.0`) unless the commits justify higher.
 
 Present the proposed version and the commits that drove it. **Wait for explicit confirmation before proceeding.**
 
-### Step 3: Bump package.json and CHANGELOG
+### Step 3: Bump Cargo.toml and CHANGELOG
 
 ```bash
-npm version <X.Y.Z> --no-git-tag-version   # updates package.json + package-lock.json, no commit, no tag
+# Edit the package version in Cargo.toml, then refresh the local package entry.
+cargo check --offline
 ```
 
 Then three `CHANGELOG.md` edits in order:
@@ -177,7 +178,7 @@ Then three `CHANGELOG.md` edits in order:
 ### Step 4: Commit and tag
 
 ```bash
-git add package.json package-lock.json CHANGELOG.md
+git add Cargo.toml Cargo.lock CHANGELOG.md
 git commit -m "chore(release): cut vX.Y.Z release"
 git tag -a vX.Y.Z -m "Release vX.Y.Z"
 ```

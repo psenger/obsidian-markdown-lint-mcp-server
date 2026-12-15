@@ -2,121 +2,120 @@
 
 # obsidian-markdown-lint-mcp-server
 
-**An MCP server that lints, validates, and renders your Obsidian vault markdown — all inside Docker.**
+**A Rust MCP server for linting, validating, and rendering Markdown in your Obsidian vault.**
 
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org) [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-1.29-blue)](https://github.com/modelcontextprotocol/typescript-sdk) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-2024-orange)](https://www.rust-lang.org/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-[Tools](#tools) • [Quick Start](#quick-start) • [Configuration](#configuration) • [Schemas](#front-matter-schemas) • [Development](#development)
+[Quick start](#quick-start) • [Vault setup](#configuration) • [Upgrading](#upgrading-from-typescript) • [Development](#development)
 
 </div>
 
 ---
 
-Run markdown linting, front matter validation, and Mermaid-to-SVG rendering as MCP tools callable from Claude Code. Docker isolates Chromium and Node.js from your host machine. The server is stateless — it processes content you send and returns results; Claude Code handles all disk I/O.
-
-This is a **stdio MCP server**: Claude Code launches it as a subprocess (`docker run -i --rm`) and talks to it over stdin/stdout. There is no port and no long-running container — the container starts when a session opens and is removed when it ends.
-
-## Why Docker
-
-Mermaid rendering requires a Chromium browser (via Puppeteer). Running that, plus dozens of Node.js dependencies, directly on your laptop is a valid security concern. This server packages everything inside a container. Your vault never mounts into it; content travels as strings.
+Use Claude Code to lint Obsidian notes, validate YAML front matter, and convert Mermaid diagrams to editable SVG attachments. Claude Code handles vault file access and passes content to the server. Run the Rust executable directly or use Docker.
 
 ## Tools
 
 | Tool | What it does |
 |-------|----|
-| `lint_markdown` | Runs markdownlint on content, returns errors and a corrected version |
+| `lint_markdown` | Runs rumdl with Markdownlint rule settings and returns findings and corrected content |
 | `validate_front_matter` | Validates YAML front matter against a JSON Schema you pass in |
-| `render_mermaid_diagrams` | Renders all ` ```mermaid ``` ` blocks to SVG, replaces them with GitHub image links, embeds the original Mermaid source as base64 in each SVG's `<metadata>` |
+| `render_mermaid_diagrams` | Replaces rendered Mermaid fences with Markdown image links and returns SVG attachments |
 | `extract_mermaid_from_svg` | Reads a rendered SVG and returns the original Mermaid source as a code block, ready to edit |
-
-The render/extract pair supports a full edit cycle: render → view SVG in Obsidian → extract → edit source → re-render.
 
 ## Quick start
 
-**Prerequisites:** Docker Desktop, Node.js ≥ 20, Claude Code.
-
 ```bash
-git clone <repo>
+git clone https://github.com/psenger/obsidian-markdown-lint-mcp-server.git
 cd obsidian-markdown-lint-mcp-server
-npm install
-npm run build              # compile TypeScript → dist/
-docker build -t obsidian-markdown-lint-mcp .   # or: docker compose build
 ```
 
-Register the server with Claude Code. Claude Code runs `docker run -i --rm` itself, per session — you do **not** start a container yourself.
-
-**Per-project (recommended for a vault)** — run this from your vault root; it writes a committable `.mcp.json`:
+### Docker with one shared server
 
 ```bash
-claude mcp add obsidian-markdown-lint -s project -- docker run -i --rm obsidian-markdown-lint-mcp
+docker compose up -d --build
+docker compose port obsidian-markdown-lint-mcp-http 3000
 ```
 
-The resulting `.mcp.json`:
+Run these commands from the repository with Docker running. Compose starts one Streamable
+HTTP server that Codex and Claude Code can share. Docker starts it again when Docker restarts,
+unless you stopped the service. The default host port is `3000`. Set
+`OBSIDIAN_MCP_HTTP_PORT` in the repository's `.env` if you need a different port.
 
-```json
-{
-  "mcpServers": {
-    "obsidian-markdown-lint": {
-      "command": "docker",
-      "args": ["run", "-i", "--rm", "obsidian-markdown-lint-mcp"]
-    }
-  }
-}
-```
-
-**Global** — make it available in every project (`-s user` writes to `~/.claude.json`):
+Use the port printed by Compose to register the same URL in both clients. Run the Claude Code
+command from your vault root. [Install Claude Code](https://code.claude.com/docs/en/setup)
 
 ```bash
-claude mcp add obsidian-markdown-lint -s user -- docker run -i --rm obsidian-markdown-lint-mcp
+codex mcp add obsidian-markdown-lint --url http://127.0.0.1:3000/mcp
+claude mcp add --transport http --scope local obsidian-markdown-lint http://127.0.0.1:3000/mcp
 ```
 
-Verify with `claude mcp list` (should show `obsidian-markdown-lint` → `connected`), then start a **new** Claude Code session — tools are discovered at session start. The four tools are now available.
+The [repository configuration](.mcp.json) tells Claude Code to use the default HTTP URL when
+you open this checkout. If you select a custom port, use that port in both registration commands.
+See the [Docker guide](docs/howto-mcp-docker.md#run-a-shared-streamable-http-server) for port
+selection and replacing an older stdio registration.
 
-> The `-i` flag is required: it keeps the container's stdin open for the JSON-RPC stream. Without it the container gets EOF and exits immediately. Do **not** use `docker compose up` for this server — it is a stdio subprocess, not a long-running HTTP service.
-
-### Hardening (optional)
-
-The server needs no network, no writable root filesystem, and little memory, so you can lock the container down. `--network none` and `--security-opt no-new-privileges` are always safe (the image skips the Puppeteer download and renders offline):
+### Native executable on macOS or Linux
 
 ```bash
-claude mcp add obsidian-markdown-lint -s project -- docker run -i --rm --network none --security-opt no-new-privileges --memory 2g obsidian-markdown-lint-mcp
+cargo install --locked --path . --root "$HOME/.local"
+"$HOME/.local/bin/obsidian-markdown-lint-mcp-server" --version
 ```
 
-For stricter isolation, add a read-only root with a writable temp dir and drop all Linux capabilities. Chromium renders into `/tmp` because the server launches it with `--disable-dev-shm-usage`, so the `--tmpfs /tmp` is required. Verify a Mermaid render still succeeds under these flags before relying on them, since Chromium's writable paths vary by version:
+Install Rust through rustup before running Cargo. The repository's
+[`rust-toolchain.toml`](rust-toolchain.toml) selects the compiler. If your system needs a linker,
+use `xcode-select --install` on macOS or install your Linux distribution's C toolchain, such as
+`build-essential` on Ubuntu. [Rust installation guide](https://doc.rust-lang.org/book/ch01-01-installation.html)
+
+The install command places the executable at a stable path. Register it from the vault root
+to run it over stdio.
 
 ```bash
-docker run -i --rm --network none --security-opt no-new-privileges --read-only --tmpfs /tmp --cap-drop ALL --memory 2g obsidian-markdown-lint-mcp
+claude mcp add --transport stdio --scope local obsidian-markdown-lint \
+  -- "$HOME/.local/bin/obsidian-markdown-lint-mcp-server"
 ```
+
+Local scope keeps the machine-specific executable path in your Claude Code settings for this vault.
+
+### Check the connection
+
+```bash
+claude mcp get obsidian-markdown-lint
+```
+
+Run this from the vault root. If a project-scoped entry is pending approval, open Claude Code in
+the vault and approve it. Use `/mcp` inside Claude Code to see the connection status and the four
+registered tools. Use `--scope user` when registering if you want the server available in every
+project. [Claude Code MCP setup and status](https://code.claude.com/docs/en/mcp#server-status)
+
+Ask Claude Code to lint a note you already have, report the findings, and leave the file as it is.
+This checks that Claude can read a vault file and call `lint_markdown`.
 
 ## Choosing a transport
 
-The default is **stdio**, and it is the right choice for almost everyone. An optional **Streamable HTTP** transport ([#19](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/19)) exists for the specific case where you want a single shared server instead of one container per session.
+Stdio gives each client session its own process. Streamable HTTP lets all your Codex and
+Claude Code sessions connect to one running server. To run a container per session, follow the
+[Docker stdio setup](docs/howto-mcp-docker.md#build-and-register-stdio).
 
-| | stdio (default) | Streamable HTTP (optional) |
-|---|---|---|
-| Container lifecycle | Client starts/stops one per session; zero management | You run one shared server (`docker compose up -d`) and own its lifecycle |
-| Concurrency | N sessions → N containers | N sessions → 1 container |
-| Sandbox | Strongest (`--network none` possible) | A port must be open; loopback-only binding is the mitigation |
-| Failure mode | Isolated per session | If the shared server is down, every session fails |
-
-Both share one image and the same tool code. To run the HTTP server:
+For native HTTP, run the installed binary in a terminal.
 
 ```bash
-docker compose up -d obsidian-markdown-lint-mcp-http
-claude mcp add --transport http obsidian-markdown-lint http://localhost:3000/mcp -s user
+"$HOME/.local/bin/obsidian-markdown-lint-mcp-server" --http
 ```
 
-The server listens on `PORT` (default 3000) and handles `POST`/`GET`/`DELETE` at `/mcp`, one MCP session per client keyed by the `mcp-session-id` header. Without Docker: `npm run build && npm run start:http`. The compose service binds to `127.0.0.1` only and runs read-only with all capabilities dropped; verify a Mermaid render succeeds under those flags before relying on them.
+Native HTTP reads `PORT` and `MCP_BIND_ADDRESS`, which default to `3000` and `127.0.0.1`.
+Register the resulting `http://127.0.0.1:<port>/mcp` URL using the same client commands as the
+shared Docker setup.
 
 ## Configuration
 
 ### Vault layout
 
-The server reads nothing from disk directly. Claude Code reads your vault files and passes content as strings. Place these config files at your vault root:
+Place the configuration files you want Claude Code to use at the vault root:
 
 ```
 vault/
-  .markdownlint.json     ← linting rules (optional; defaults to markdownlint defaults)
+  .markdownlint.json     ← optional rule IDs, aliases, and settings
   .schemas/
     _shared.json         ← shared field definitions (reference; not loaded at runtime)
     article.json
@@ -128,42 +127,37 @@ vault/
     brainstorming.json
 ```
 
-Pre-built schemas for all seven note types are included in this repo's `.schemas/` directory. Copy them to your vault root. The seven type schemas are self-contained, so `validate_front_matter` only needs the one matching the document's `type`; `_shared.json` is the source the type schemas are built from and is kept for maintenance.
+Copy the needed files from [`.schemas/`](.schemas/) into `.schemas/` in your vault. Each note schema is self-contained. Keep any local schema customizations when updating. The optional [test-vault lint config](test-obsidian-vault/.markdownlint.json) is a starting point for `.markdownlint.json`.
 
 ### CLAUDE.md for your vault
 
-Add a `CLAUDE.md` to your vault project that tells Claude how to use the server. Minimum viable example:
+Add these instructions to your vault's `CLAUDE.md` if you want Claude Code to process notes on
+request.
 
-```markdown
-## MCP: obsidian-markdown-lint-mcp-server
+````markdown
+## Process a vault note
 
-Vault attachments directory: attachments
-Schemas directory: .schemas/
-Linting config: .markdownlint.json
+1. Read the requested note. Read .markdownlint.json if present and pass it as
+   config to lint_markdown. Use fixed_content as the input for the next step.
+2. Read the front matter's type field and pass the corresponding
+   .schemas/{type}.json object to validate_front_matter. Report any schema failures.
+3. For a Mermaid render, pass the current Markdown, attachments_dir="attachments",
+   and the document title to render_mermaid_diagrams. Pass mermaid_theme as theme
+   and mermaid_background as background when those front matter keys are present.
+4. Report lint, schema, and render findings. When the user requests file changes,
+   parse the complete tool response as JSON and base64-decode each svgs[].data.
+   Verify the decoded byte count equals svgs[].byte_length, then write those
+   bytes to the vault-relative svgs[].path. Save modified_content after all
+   linked attachments have been written. Use fixed_content after linting alone.
 
-When asked to "process a vault file":
-1. Read the file
-2. Read .markdownlint.json and call lint_markdown
-3. Read the type field from front matter, read .schemas/{type}.json, call validate_front_matter
-4. Call render_mermaid_diagrams with attachments_dir="attachments" and the document title
-5. Write the modified_content back to the file
-6. Write each SVG from the svgs array to its path field (decoded from base64)
+To edit a rendered diagram, read the SVG and pass it to extract_mermaid_from_svg.
+Replace the image link with its returned mermaid_block, edit it, and render again.
+````
 
-SVG files contain the original Mermaid source base64-encoded in <metadata>.
-To edit a diagram: call extract_mermaid_from_svg with the SVG content,
-edit the returned mermaid_block, then re-run render_mermaid_diagrams.
-```
-
-### Mermaid front matter options
-
-Control rendering per-document:
-
-```yaml
-mermaid_theme: dark          # default | dark | neutral | forest  (default: default)
-mermaid_background: white    # any CSS color or "transparent"     (default: white)
-```
-
-After rendering, the server adds `mermaid_svg_source: base64-embedded` to the front matter so Claude knows SVGs in this document contain extractable source.
+The render tool accepts `default`, `dark`, `neutral`, or `forest` for `theme` and a CSS color
+or `transparent` for `background`. It defaults to the default theme and a white background.
+The server writes `mermaid_svg_source: base64-embedded` into the returned Markdown when at least
+one diagram renders successfully.
 
 ## Front matter schemas
 
@@ -183,137 +177,67 @@ Core required fields on every type: `type`, `title`, `author`, `category`, `tags
 
 The `type` field is the discriminator. Claude reads it from the front matter to select the right schema file before calling `validate_front_matter`.
 
-## How SVG embedding works
+## Mermaid attachments
 
-Each rendered SVG contains the original Mermaid source, base64-encoded, inside the SVG's `<metadata>` element:
-
-```xml
-<metadata>
-  <mermaid:source xmlns:mermaid="http://mermaid.js.org/" encoding="base64">
-    Zmxvd2NoYXJ0IExSCiAgICBBIC0tPiBCCg==
-  </mermaid:source>
-</metadata>
-```
-
-Base64 avoids all whitespace normalization issues — Mermaid is whitespace-sensitive and attribute-value normalization in XML would corrupt indentation. The `extract_mermaid_from_svg` tool decodes this and returns a ready-to-use ` ```mermaid ``` ` block.
-
-## SVG output paths
-
-Diagrams render to `{attachments_dir}/{document-title-slug}/{diagram-type}-{n}.svg`.
-
-For a document titled "System Architecture" with `attachments_dir = "attachments"` and two flowchart blocks, you get:
-
-```
-attachments/system-architecture/flowchart-1.svg
-attachments/system-architecture/flowchart-2.svg
-```
-
-The markdown is updated to:
+The tool returns one SVG per rendered diagram. A note titled “System Architecture” with
+`attachments_dir` set to `attachments` receives a link such as:
 
 ```markdown
 ![flowchart diagram 1](attachments/system-architecture/flowchart-1.svg)
 ```
 
-Standard GitHub-flavored markdown — renders in Obsidian, GitHub, and any standard markdown viewer.
+The client decodes `svgs[].data`, verifies the decoded size against `svgs[].byte_length`,
+and writes the bytes to `svgs[].path`. Flowchart labels use native SVG text by default
+so they display in viewers that skip embedded HTML. SVG metadata stores the original
+Mermaid bytes so `extract_mermaid_from_svg` can recover the source with its indentation intact.
 
-## Testing
+## Upgrading from TypeScript
 
-Three layers, all runnable from the repo without building the Docker image:
+- **Docker stdio:** Rebuild with `docker compose build obsidian-markdown-lint-mcp`. Existing
+  Docker-based entries use the same image name and arguments.
+- **Docker HTTP:** Refresh the shared server with
+  `docker compose up -d --build obsidian-markdown-lint-mcp-http`.
+- **Native:** Install the Rust executable. Update any MCP entry that launches the old Node
+  command to use the new executable path. Start it with `--http` if you use native HTTP.
+
+Start a new Claude Code session after changing the install or MCP configuration. To refresh
+an installed Rust binary from a newer checkout at the same package version, run:
 
 ```bash
-npm test          # 52 Jest unit tests (ESM), enforced coverage thresholds
-npm run eval      # tool-correctness evals against the compiled functions
-npm run snapshot  # end-to-end fixture snapshots (requires a real Chromium)
+cargo install --locked --path . --root "$HOME/.local" --force
 ```
 
-**Unit tests** (`tests/unit/`) call the tool functions directly. Coverage is gated (90% lines/functions/statements, 85% branches); `src/server.ts` and `src/create-server.ts` are excluded as pure wiring and are covered separately through an in-memory MCP transport. Mermaid rendering is tested with an injected browser/renderer, so no Chromium is needed here. Use `npm run test:coverage` for the lcov/HTML report.
+## Compatibility
 
-**Evals** (`tests/evals/`) check tool correctness against the compiled functions (no Docker). Output is JSON with `summary.passed`, `summary.failed`, and a `results` array; exit code is `1` if any eval fails. The suite covers all four tools: lint detection, schema validation (pass and fail cases), Mermaid rendering with a mock browser, and SVG round-trip extraction. In Claude Code, say *"run evals"* or *"evaluate the tools"* and it runs `npm run eval` and reports the results.
+The four MCP tool names, argument fields, and JSON result fields carry over to the Rust server. It can extract source from SVGs generated by earlier versions.
 
-**Snapshots** (`tests/snapshot/`) prove that each input under `test-obsidian-vault/original/` reproduces its committed `test-obsidian-vault/snap-shot/` output through the real tool pipeline. Unlike the evals, `test-1` launches Puppeteer for an actual render, so this needs a real Chromium and is kept out of `npm test`. SVG geometry is not byte-compared (it varies by Mermaid, Chromium, and font version); the deterministic projection is, namely the modified markdown, the file layout, and the embedded Mermaid source. Output is JSON; exits non-zero on any failure.
-
-## JSON Schema format
-
-Each file in `.schemas/` is a self-contained [JSON Schema draft-07](https://json-schema.org/) object. `validate_front_matter` parses the document's YAML front matter and validates the resulting object against the schema you pass in. A trimmed view of `.schemas/article.json`:
-
-```json
-{
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Article",
-  "type": "object",
-  "required": ["type","title","author","category","tags","description","summary","status","version","date_created","date_updated"],
-  "properties": {
-    "type":         { "const": "article" },
-    "title":        { "type": "string", "minLength": 1 },
-    "category":     { "type": "string", "enum": ["Software Development", "Security", "DevOps", "..."] },
-    "tags":         { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_\\-/]*$" }, "minItems": 4, "maxItems": 12 },
-    "status":       { "type": "string", "enum": ["published", "draft", "in-progress"] },
-    "version":      { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "date_created": { "type": "string", "format": "date" }
-  },
-  "additionalProperties": false
-}
-```
-
-See `.schemas/article.json` for the complete schema, including the optional fields it also permits (`aliases`, `subtitle`, `source`, `sources`, `reviewers`, `signoff`, `mermaid_theme`, `mermaid_background`, `mermaid_svg_source`). Every schema sets `additionalProperties: false`, so any front matter key not declared in the schema is a validation error; add a key to the schema before using it in notes.
-
-**Important:** Date fields must be quoted strings in YAML (`date_created: "2026-01-01"`) because YAML auto-converts unquoted `YYYY-MM-DD` values to JavaScript `Date` objects, which fail the `type: string` check.
-
-The per-type required fields are listed in [Front matter schemas](#front-matter-schemas) above.
+- [rumdl](https://github.com/rvben/rumdl) reads rule IDs and aliases from Markdownlint config. Diagnostic wording, available rule options, and fixes can differ. For example, rumdl uses one line-length limit for MD013.
+- [Pelago](https://github.com/lazy-mutex/pelago), a Rust port of Obsidian’s Pele renderer, generates standalone SVG. Diagram styling varies by diagram type. The server keeps a Mermaid block in Markdown and returns a per-block error if Pelago cannot render it.
+- See the [Mermaid renderer evaluation](docs/mermaid-renderers.md) for the Obsidian fidelity issues, native alternatives, and Pelago trial results.
 
 ## Development
 
 ```bash
-npm install
-npm run build       # compile TypeScript → dist/
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 ```
 
-TypeScript source is in `src/`. After changing code, rebuild the image so the next Claude Code session picks it up:
+The Cargo suite includes tool evals, vault snapshots, and tests for both MCP transports.
+Snapshots compare Markdown, attachment paths, and embedded Mermaid source. See
+[CONTRIBUTING.md](CONTRIBUTING.md#tests) for individual test commands.
 
-```bash
-npm run build && docker build -t obsidian-markdown-lint-mcp .   # or: docker compose build
-```
+Run `cargo test --locked --test mermaid_gallery`, then open `test-obsidian-vault`
+in Obsidian and select **Mermaid Gallery**. Each fixture note shows the live
+Mermaid block, the approved SVG, and a fresh SVG from the MCP server. CI uploads
+the comparison vault as `obsidian-mermaid-gallery`. Extract the archive and
+open the extracted folder as a vault. [Gallery index](test-obsidian-vault/Mermaid%20Gallery.md)
 
-Then start a new Claude Code session (stdio tools are loaded at session start).
-
-To smoke-test the container by hand without Claude Code, drive it over stdio:
-
-```bash
-docker compose run --rm obsidian-markdown-lint-mcp
-# then paste a JSON-RPC line, e.g. an initialize request, and read the reply
-```
-
-## Project structure
-
-```
-src/
-  server.ts             stdio entry point (StdioServerTransport bootstrap)
-  server-http.ts        optional Streamable HTTP entry point (shared server)
-  create-server.ts      builds the McpServer and registers the 4 tools
-  tools/
-    lint.ts             lint_markdown implementation
-    validate.ts         validate_front_matter implementation
-    mermaid.ts          render_mermaid_diagrams + extract_mermaid_from_svg
-  lib/
-    frontmatter.ts      gray-matter parse/update helpers
-    svg-metadata.ts     base64 embed/extract helpers
-    stdio-lifecycle.ts  exit the stdio server when the client disconnects
-    http-transport.ts   Streamable HTTP session router (POST/GET/DELETE /mcp)
-.schemas/               JSON Schema files for all 7 note types
-Dockerfile              stdio server image (Chromium for Mermaid)
-docker-compose.yml      build/tag helper + optional HTTP service
-```
+- [Docker operations and troubleshooting](docs/howto-mcp-docker.md)
+- [Tool inputs, outputs, and schema details](docs/PRD.md#mcp-tools)
+- [Contributing and releasing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
 [MIT](LICENSE) © 2026 Philip Senger
-
----
-
-<div align="center">
-
-**Lint, validate, and render your Obsidian vault markdown without touching your host system.**
-
-[Report a bug](../../issues) • [Request a feature](../../issues)
-
-</div>

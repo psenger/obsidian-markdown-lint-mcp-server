@@ -2,77 +2,45 @@
 
 ## Project overview
 
-TypeScript **stdio** MCP server that lints markdown, validates front matter, and renders Mermaid diagrams to SVG. Claude Code launches it as a subprocess (`docker run -i --rm`) and talks JSON-RPC over stdin/stdout — no port, no long-running container. All tools are content-in/content-out — no volume mounts, no disk access. Claude Code owns all file I/O.
+The Rust MCP server lints Markdown, validates front matter, and renders Mermaid diagrams to SVG.
+Docker Compose starts one shared HTTP server for Codex and Claude Code. The executable also
+supports stdio when launched directly. Claude Code owns vault file I/O.
 
 ## Build and run
 
+Keep the server, build, Docker image, and test tooling free of JavaScript,
+TypeScript, and Node.js.
+
 ```bash
-npm run build         # compile TypeScript → dist/
-npm test              # Jest unit tests (52 tests, >90% coverage)
-npm run test:coverage # tests + coverage report
-docker build -t obsidian-markdown-lint-mcp .   # build the stdio server image (or: docker compose build)
+cargo build --locked
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+docker compose build
 ```
 
 ## Running evals
 
-**Trigger phrase:** When asked to "run evals", "evaluate the tools", "check tool quality", or "test tool correctness":
+When asked to run evals or check tool correctness, run `cargo test --locked --test evals` and report the result. The evals call the Rust tool functions with fixture data and use the native Mermaid renderer.
 
-1. Run: `npm run eval`
-2. Parse the JSON output from stdout
-3. Report the summary and any failing evals
-4. If any fail, investigate the failing tool function
+## Snapshot tests
 
-The eval runner calls the compiled tool functions directly (no Docker required). Results are JSON with `summary.passed`, `summary.failed`, and a `results` array with per-eval details.
+Run `cargo test --locked --test snapshots`. Each input and expected result lives under `test-obsidian-vault/`.
 
-Example invocation:
-```bash
-npm run eval 2>&1 | head -50
-```
+- **test-1** checks Mermaid rendering, attachment paths, byte-for-byte Markdown, and exact source extraction from new and older SVGs.
+- **test-2** checks the lint fixes byte-for-byte and confirms the corrected Markdown lints clean.
+- **test-3** checks that validation rejects the original front matter and accepts the corrected front matter.
 
-## Snapshot harness
-
-`npm run snapshot` proves that each un-embedded input reproduces its committed output through the **real** tool pipeline (test-1 launches Puppeteer, unlike the evals which mock rendering). Every fixture is an `original/` (input) + `snap-shot/` (expected output) pair under `test-obsidian-vault/`, with `.markdownlint.json` and `.schemas/` at the vault root shared by all:
-
-- **test-1** — `render_mermaid_diagrams`: `original/test-1.md` has `` ```mermaid `` fences and no `mermaid_svg_source`; `snap-shot/test-1.md` + `attachments/snap-shot/test-1/*.svg` are the rendered result.
-- **test-2** — `lint_markdown` (no SVG): `original/test-2.md` has auto-fixable lint issues (MD004/009/010/012/034/049/050); `snap-shot/test-2.md` is the tool's `fixed_content` and lints clean.
-- **test-3** — `validate_front_matter` (no SVG): `original/test-3.md` has front matter that fails the article schema (missing `author`, bad `category`/`status` enums, too few `tags`); `snap-shot/test-3.md` is the corrected, valid version.
-
-The harness (`tests/snapshot/snapshot-runner.ts`) runs each input through its tool and asserts the snapshot via **deterministic projection**: test-1 compares `modified_content` byte-for-byte, the SVG file layout, and the embedded `<mermaid:source>` (SVG *geometry* is not byte-compared — it varies by mermaid/Chromium/font version); test-2 compares `fixed_content` byte-for-byte and re-lints the snapshot to 0 findings; test-3 asserts the input is rejected and the snapshot validates. Output is JSON with `summary.passed`/`summary.failed`; exits non-zero on any failure. Requires a real Chromium, so it is kept out of `npm test`.
-
-To regenerate `original/test-1.md` after editing its snapshot, reverse the transform: drop the `mermaid_svg_source` line and swap each image link back to its fence (sources live in the SVGs' `<mermaid:source>` metadata). To regenerate `snap-shot/test-2.md`, run `lint_markdown` on `original/test-2.md` and write the `fixed_content`.
+To regenerate `original/test-1.md` after editing its snapshot, remove the `mermaid_svg_source` line and replace each image link with the Mermaid fence from the corresponding SVG metadata. To regenerate `expected/test-2.md`, lint `original/test-2.md` and save `fixed_content`.
 
 ## MCP server configuration
 
-Register the server with Claude Code (it launches the container itself, per session):
+Follow the [README quick start](README.md#quick-start) to start the shared Docker server or
+install the native executable. The repository's [`.mcp.json`](.mcp.json) connects Claude Code
+to the shared HTTP server at `http://127.0.0.1:3000/mcp`. See the
+[Docker guide](docs/howto-mcp-docker.md) for custom ports and stdio setup.
 
-```bash
-claude mcp add obsidian-markdown-lint -s project -- docker run -i --rm obsidian-markdown-lint-mcp
-```
-
-This writes a `.mcp.json` with stdio config:
-```json
-{
-  "mcpServers": {
-    "obsidian-markdown-lint": {
-      "command": "docker",
-      "args": ["run", "-i", "--rm", "obsidian-markdown-lint-mcp"]
-    }
-  }
-}
-```
-
-The image must be built (`docker build -t obsidian-markdown-lint-mcp .`) and Docker Desktop running. Verify with `claude mcp list`; tools load at the start of a new Claude Code session. For the default stdio transport do **not** use `docker compose up` — it is a per-session subprocess, not a long-running service.
-
-### Optional: shared HTTP transport
-
-An optional Streamable HTTP transport (issue #19) runs one shared server for all sessions instead of one container per session. stdio stays the default; the tool code is identical. Start it and register it:
-
-```bash
-docker compose up -d obsidian-markdown-lint-mcp-http   # or: npm run start:http
-claude mcp add --transport http obsidian-markdown-lint http://localhost:3000/mcp -s user
-```
-
-The entry point is `src/server-http.ts`; the session-routing logic (POST/GET/DELETE on `/mcp`, keyed by the `mcp-session-id` header) lives in `src/lib/http-transport.ts`. Use this only when you specifically want a single shared instance; you own its lifecycle, and every session fails if it is down.
+`src/main.rs` selects the transport. `src/server.rs` registers the tools used by both transports.
 
 ## Using the MCP tools
 
@@ -89,7 +57,7 @@ Prefer the MCP tools over reading source or running scripts directly.
 
 **Workflow for linting a file:**
 1. Read the file with the `Read` tool
-2. Pass the content to `mcp__obsidian-markdown-lint__lint_markdown`
+2. Pass the content and the vault's optional `.markdownlint.json` rule settings to `mcp__obsidian-markdown-lint__lint_markdown`
 3. If there are errors and the user wants fixes, write `fixed_content` back with the `Write` or `Edit` tool
 
 **Workflow for validating front matter:**
@@ -118,15 +86,7 @@ JSON Schema files live in `.schemas/`. Each maps to a `type` field value:
 
 ## Testing conventions
 
-- Unit tests: `tests/unit/**/*.test.ts`
-- Eval fixtures: `tests/evals/fixtures/`
-- Eval runner: `tests/evals/eval-runner.ts`
-- `src/server.ts` (stdio bootstrap), `src/server-http.ts` (HTTP bootstrap), and `src/create-server.ts` (tool registration) are excluded from coverage — pure wiring. The testable logic lives in `src/lib/` (`stdio-lifecycle.ts`, `http-transport.ts`) and is exercised by unit tests; `tests/unit/create-server.test.ts` drives tool registration via an in-memory transport, and `tests/unit/lib/http-transport.test.ts` drives the HTTP session lifecycle against an in-process listener
-
-## Key technical notes
-
-- ESM project (`"type": "module"` in package.json)
-- `markdownlint` linting is via `markdownlint/promise` subpath; types/applyFixes from main `markdownlint`
-- AJV uses named import `{ Ajv }` (not default import) due to NodeNext ESM resolution
-- Zod uses `zod/v3` for MCP SDK compatibility
-- `DEFAULT_BROWSER_FACTORY` and `DEFAULT_RENDERER` in mermaid.ts are istanbul-ignored (they wrap real Puppeteer/mermaid-cli; tests inject mocks via DI parameters)
+- Tool evals live in `tests/evals.rs` and read `tests/evals/fixtures/`.
+- Vault snapshots live in `tests/snapshots.rs`.
+- `tests/transports.rs` drives the stdio executable and the HTTP session lifecycle.
+- `src/lint.rs` adapts Markdownlint rule settings to rumdl. `src/validate.rs` validates schemas offline. `src/mermaid.rs` calls Pelago and writes the existing SVG metadata format.

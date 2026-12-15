@@ -78,7 +78,8 @@ chore/release-v0-2-0
 
 **Title:** same format as a commit, `type(scope): subject`
 
-Fill in the repo PR template at `.github/PULL_REQUEST_TEMPLATE.md`. It expects: what and why, how, and the checklist (build, test, eval, snapshot, audit, tests added, docs updated). Always link the issue with `Closes #N`.
+Fill in the repo PR template at `.github/PULL_REQUEST_TEMPLATE.md` with the motivation,
+implementation, and verification checklist. Link the issue with `Closes #N`.
 
 ---
 
@@ -105,7 +106,7 @@ Entries live in `CHANGELOG.md` under `## [Unreleased]`:
 
 ## Versioning
 
-Semver from conventional commits since the last tag; `package.json` `version` is the source of truth:
+Use conventional commits since the last tag to choose the semver bump. The version lives in `Cargo.toml`.
 
 | Commit                                     | Bump  |
 |--------------------------------------------|-------|
@@ -113,4 +114,4 @@ Semver from conventional commits since the last tag; `package.json` `version` is
 | `feat`                                     | minor |
 | `fix`, `chore`, `docs`, `refactor`, `test` | patch |
 
-A new tool = `feat` = **minor** bump. Tag format: `vX.Y.Z` (annotated tag), matching `package.json`.
+A new tool is a `feat` and bumps the minor version. Use an annotated `vX.Y.Z` tag matching `Cargo.toml`.

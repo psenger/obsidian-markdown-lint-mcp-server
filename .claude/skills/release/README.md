@@ -20,7 +20,7 @@ When you are on a non-main branch with a clean tree, the skill:
 
 1. Checks GitHub auth and confirms identity
 2. Verifies the working tree is clean
-3. Runs `npm run build`, `npm test`, `npm run eval` to confirm green
+3. Runs Cargo format, Clippy, tests, and the dependency audit
 4. Detects what changed (new tool, changed tool, fix, docs)
 5. Adds a `CHANGELOG.md` entry under `## [Unreleased]`
 6. Updates `README.md` if user-facing behavior changed
@@ -35,7 +35,7 @@ When you are on `main`, clean and synced, the skill:
 1. Checks GitHub auth and confirms identity
 2. Pre-flight: on main, clean, synced with origin
 3. Determines the next semver version from commits since the last tag, and waits for confirmation
-4. Bumps `package.json` with `npm version`
+4. Bumps the package version in `Cargo.toml` and refreshes `Cargo.lock`
 5. Rolls `CHANGELOG.md` `[Unreleased]` into `[X.Y.Z] - YYYY-MM-DD` and updates the compare links
 6. Commits `chore(release): cut vX.Y.Z release` and creates the annotated tag `vX.Y.Z`
 7. Pushes, then creates a draft GitHub release (does not publish)
