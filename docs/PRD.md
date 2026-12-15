@@ -15,13 +15,13 @@ Obsidian vault markdown files need consistent quality enforcement: lint rules, t
 
 ## Solution
 
-A Rust Model Context Protocol (MCP) server that Claude Code can launch directly or in Docker. Tool calls process content as strings. Claude Code reads and writes the vault files.
+A Rust Model Context Protocol (MCP) server that runs as a native executable or in Docker. Tool calls process content as strings. The MCP client reads and writes vault files.
 
 ---
 
 ## Personas
 
-**Primary user:** Philip A Senger, using Claude Code as an AI assistant within Obsidian vault projects. Technical background in both Node.js and Python. Security-conscious about what runs on the host machine.
+**Primary user:** Philip A Senger, using MCP clients with Obsidian vault projects. Technical background in both Node.js and Python. Security-conscious about what runs on the host machine.
 
 ---
 
@@ -30,11 +30,11 @@ A Rust Model Context Protocol (MCP) server that Claude Code can launch directly 
 ### In scope
 
 - Markdown linting with rumdl and Markdownlint rule settings
-- Front matter validation against user-supplied JSON Schema (7 note types)
+- Front matter validation against user-supplied JSON Schema Draft 7, with seven bundled examples
 - Mermaid diagram rendering to SVG with base64-embedded source in `<metadata>`
 - SVG-to-Mermaid extraction for round-trip editing
 - A native executable and Docker packaging for stdio and optional Streamable HTTP
-- Claude Code as the sole supported MCP client
+- MCP clients that support stdio or Streamable HTTP
 
 ### Out of scope
 
@@ -60,7 +60,7 @@ override through `OBSIDIAN_MCP_HTTP_PORT`.
 
 ### Isolation model
 
-The server is **stateless and content-based**. No Docker volume mounts. Tools accept markdown/SVG content as strings and return structured results. Claude Code reads vault files, calls tools, and writes outputs back to disk. This keeps the container isolated from the host filesystem.
+The server is **stateless and content-based**. Tools accept Markdown or SVG strings and return structured results. The client reads vault files, calls tools, and writes outputs back to disk. The container runs without vault volume mounts.
 
 ### Docker base image
 
@@ -83,7 +83,7 @@ Output:
 ```
 
 - Config is optional; uses the Markdownlint rule set by default if omitted.
-- Config file lives at `{vault}/.markdownlint.json`; Claude reads and passes it.
+- The client reads `{vault}/.markdownlint.json` and passes its contents to the tool.
 
 ### `validate_front_matter`
 
@@ -98,7 +98,7 @@ Output:
 ```
 
 - Pass the full Draft 7 schema object. Format checks run offline and references can resolve within the supplied schema.
-- Client determines which schema to load based on the `type` field in front matter.
+- The client can use the `type` field to choose a schema. The tool validates against the supplied schema object.
 - Seven schemas ship in `.schemas/`: `article`, `how-to`, `technical`, `deep-research`, `strategy`, `meeting`, `brainstorming`.
 
 ### `render_mermaid_diagrams`
@@ -157,13 +157,13 @@ Enables round-trip editing: render → view in Obsidian → extract → modify �
 
 ### Discriminator
 
-The `type` field in front matter selects the schema. Claude reads `type`, loads `.schemas/{type}.json`, and passes it to `validate_front_matter`.
+The example vault conventions use `type` to choose `.schemas/{type}.json`. The client loads that file and passes its contents to `validate_front_matter`. Vaults can add custom note types and define their own fields and constraints.
 
-### Core fields (all types)
+### Core fields in the bundled schemas
 
 | Field | Type | Constraint |
 |---|---|---|
-| `type` | enum | One of 7 type values |
+| `type` | string | Matches the note type defined by its schema |
 | `title` | string | Non-empty |
 | `author` | string | Non-empty |
 | `category` | enum | One of 30 defined categories |
@@ -175,7 +175,7 @@ The `type` field in front matter selects the schema. Claude reads `type`, loads 
 | `date_created` | string | `YYYY-MM-DD` |
 | `date_updated` | string | `YYYY-MM-DD` |
 
-### Type-specific required fields
+### Type-specific required fields in the bundled schemas
 
 | Type | Additional required |
 |---|---|
@@ -199,15 +199,15 @@ Schemas are passed as tool arguments per call (Option A). This keeps the server 
 | `.markdownlint.json` | Linting rules passed to `lint_markdown` |
 | `.schemas/{type}.json` | JSON Schema per note type passed to `validate_front_matter` |
 
-### CLAUDE.md vault instructions
+### Vault instructions
 
-The vault project's `CLAUDE.md` instructs Claude Code when and how to chain the tools — e.g. "when asked to process a file, call lint, validate, and render in sequence". This is the client-side orchestration layer; the server has no knowledge of it.
+Use your client's project instructions to describe when to lint, validate, and render a note. The client decides which tools to call and in what order.
 
-### Claude Code MCP config
+### MCP registration
 
-Follow the [installation and registration instructions](../README.md#quick-start). The
-[repository configuration](../.mcp.json) connects Claude Code to the shared Docker service
-at `http://127.0.0.1:3000/mcp`.
+The shared Docker service listens at `http://127.0.0.1:3000/mcp` by default. For stdio, set the
+client's launch command to the native executable or Docker command. See the
+[installation and registration instructions](../README.md#quick-start).
 
 ---
 
@@ -227,7 +227,7 @@ at `http://127.0.0.1:3000/mcp`.
 
 | Decision | Rationale |
 |---|---|
-| Stdio and optional Streamable HTTP | Claude Code can start a process per session or connect to a shared server |
+| Stdio and Streamable HTTP | Clients can start a process per session or connect to a shared server |
 | Rust | Cargo builds and tests the server using one toolchain |
 | Content-in/content-out | Avoids volume mounts; preserves container isolation |
 | Pelago | Mermaid diagrams render directly to standalone SVG inside the server process |

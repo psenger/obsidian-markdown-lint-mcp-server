@@ -6,7 +6,7 @@ builder image.
 
 ## Run a shared Streamable HTTP server
 
-Use the shared HTTP service to serve multiple Codex or Claude Code sessions from one Docker
+Use the shared HTTP service to serve multiple MCP client sessions from one Docker
 container. Start it once when you set up the server. Each client connects to the same URL.
 
 ### Choose the host port
@@ -36,19 +36,22 @@ The default Compose startup runs only the HTTP service. Once it is up, Docker's
 available after signing in to your Mac, enable **Start Docker Desktop when you sign in**
 in Docker Desktop settings. [Docker restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/)
 
-### Register the URL in Codex and Claude Code
+### Register the URL in your MCP client
 
 Use the host address and port printed by `docker compose port` and add `/mcp` to the URL.
-These commands use the example port `17373`. Run the Claude Code command from the vault root.
-The repository's [`.mcp.json`](../.mcp.json) points Claude Code at port `3000` in this checkout.
-For an alternate port, use the local registration below with the chosen URL.
+These commands use the example port `17373`. Run the command for your client. For Claude Code
+local scope, run it from the vault root.
 
 ```bash
+# Codex
 codex mcp add obsidian-markdown-lint --url http://127.0.0.1:17373/mcp
 
+# Claude Code
 claude mcp add --transport http --scope local obsidian-markdown-lint \
   http://127.0.0.1:17373/mcp
 ```
+
+For another MCP client, enter the same Streamable HTTP URL in its MCP settings.
 
 If you have an existing stdio entry with the same name, remove it before registering the URL.
 For Codex, use `codex mcp remove obsidian-markdown-lint`. For Claude Code, use
@@ -59,7 +62,7 @@ registration.
 ### Update or stop the service
 
 Run `docker compose up -d --build` after updating the checkout or changing the host port.
-If you change the port, update the URL in both clients. To stop the server manually, run:
+If you change the port, update the URL in each client. To stop the server manually, run:
 
 ```bash
 docker compose stop obsidian-markdown-lint-mcp-http
@@ -74,19 +77,24 @@ docker compose build obsidian-markdown-lint-mcp
 docker run --rm obsidian-markdown-lint-mcp --version
 ```
 
-From the vault root, register the image with Claude Code. The `-i` flag keeps stdin open for JSON-RPC.
+Register the image with your MCP client. The `-i` flag keeps stdin open for JSON-RPC.
+For Claude Code local scope, run the command from the vault root.
 
 ```bash
-claude mcp add --transport stdio --scope project obsidian-markdown-lint \
+# Codex
+codex mcp add obsidian-markdown-lint -- docker run -i --rm obsidian-markdown-lint-mcp
+
+# Claude Code
+claude mcp add --transport stdio --scope local obsidian-markdown-lint \
   -- docker run -i --rm obsidian-markdown-lint-mcp
-claude mcp get obsidian-markdown-lint
 ```
 
-Open Claude Code in the vault and approve the project server if prompted. Claude Code starts a
-stdio container for each session, and Docker removes the container when the process exits.
+For another client, use `docker run -i --rm obsidian-markdown-lint-mcp` as its stdio launch
+command. Open a client session in the vault and approve the server if prompted. The client
+starts a container for each stdio session, and Docker removes it when the process exits.
 The stdio service belongs to the `stdio` Compose profile. Target it by name when building it.
 
-To update the stdio install, rebuild the image and open a new Claude Code session. The MCP
+To update the stdio install, rebuild the image and open a new client session. The MCP
 configuration keeps using the same image tag. The Dockerfile also works with
 `docker build -t obsidian-markdown-lint-mcp .`.
 
@@ -116,18 +124,18 @@ docker run -i --rm --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges obsidian-markdown-lint-mcp
 ```
 
-Use the same flags in the Claude Code registration command to apply them to each session.
+Use the same flags in your client's Docker launch command to apply them to each session.
 Tools receive content from the client and return results over stdin and stdout.
 
 ## Troubleshoot a connection
 
 - Start Docker and verify the tagged image exists with `docker image inspect obsidian-markdown-lint-mcp`.
-- Use `claude mcp get obsidian-markdown-lint` from the vault to confirm the selected transport and command.
+- Confirm the configured transport with `codex mcp get obsidian-markdown-lint`, `claude mcp get obsidian-markdown-lint` from the vault, or your client's MCP settings.
 - Use `docker run -i` for stdio. Keep the pipe open through the initialize response. A terminal attached with `-t` can change the JSON-RPC stream.
-- Rebuild after code changes and start a new Claude Code session.
+- Rebuild after code changes and start a new client session.
 - If Compose reports a port is already in use, choose another `OBSIDIAN_MCP_HTTP_PORT` and
   rerun startup. Verify the host port with `docker compose port obsidian-markdown-lint-mcp-http 3000`.
-- For HTTP, check `docker compose logs obsidian-markdown-lint-mcp-http` and confirm both client
+- For HTTP, check `docker compose logs obsidian-markdown-lint-mcp-http` and confirm your client
   URLs use the published host port and end in `/mcp`.
 
 See the [README](../README.md) for native installation and the [contribution guide](../CONTRIBUTING.md#publishing-the-docker-image) for multi-architecture releases.

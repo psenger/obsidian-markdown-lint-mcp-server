@@ -2,8 +2,6 @@
 
 **obsidian-markdown-lint-mcp-server** uses **trunk-based development**: `main` is the only long-lived branch, it stays green and releasable, and every change lands through a short-lived branch and a small pull request.
 
-If you use Claude Code in this repo, the `/start`, `/conventions`, and `/release` skills automate the flow below. The manual steps are documented here so the process stands on its own.
-
 ## Ground rules
 
 - `main` is the trunk and is **protected**: no direct pushes, every change arrives by PR, and CI must pass.
