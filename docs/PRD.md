@@ -99,7 +99,7 @@ Output:
 
 - Pass the full Draft 7 schema object. Format checks run offline and references can resolve within the supplied schema.
 - The client can use the `type` field to choose a schema. The tool validates against the supplied schema object.
-- Seven schemas ship in `.schemas/`: `article`, `how-to`, `technical`, `deep-research`, `strategy`, `meeting`, `brainstorming`.
+- `.schemas/` ships seven starter schemas. Vault owners can customize them and define their own note types.
 
 ### `render_mermaid_diagrams`
 
@@ -201,7 +201,7 @@ Schemas are passed as tool arguments per call (Option A). This keeps the server 
 
 ### Vault instructions
 
-Use your client's project instructions to describe when to lint, validate, and render a note. The client decides which tools to call and in what order.
+Keep shared vault guidance in `AGENTS.md`. Claude Code can load that same file directly or import it from `CLAUDE.md`. The client decides which tools to call and in what order. [Shared vault instructions](../README.md#shared-vault-instructions)
 
 ### MCP registration
 

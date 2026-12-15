@@ -135,30 +135,48 @@ vault/
 
 Copy any bundled schemas you want from [`.schemas/`](.schemas/) into your vault. You can edit them or add your own. The optional [test-vault lint config](test-obsidian-vault/.markdownlint.json) is a starting point for `.markdownlint.json`.
 
-### Optional vault instructions
+### Shared vault instructions
 
-Add these instructions to your client's project guidance, such as `AGENTS.md` for Codex or
-`CLAUDE.md` for Claude Code. You can also paste them into a session when you need them.
+Save the following optional instructions as `AGENTS.md` in your vault root. Codex reads it as
+project guidance. For other clients, select the file as project guidance or paste its contents
+into a session. [Codex project instructions](https://developers.openai.com/codex/guides/agents-md)
 
 ````markdown
 ## Process a vault note
 
-1. Read the requested note. Read .markdownlint.json if present and pass it as
-   config to lint_markdown. Use fixed_content as the input for the next step.
-2. Read the front matter's type field and pass the corresponding
-   .schemas/{type}.json object to validate_front_matter. Report any schema failures.
-3. For a Mermaid render, pass the current Markdown, attachments_dir="attachments",
-   and the document title to render_mermaid_diagrams. Pass mermaid_theme as theme
-   and mermaid_background as background when those front matter keys are present.
-4. Report lint, schema, and render findings. When the user requests file changes,
-   parse the complete tool response as JSON and base64-decode each svgs[].data.
-   Verify the decoded byte count equals svgs[].byte_length, then write those
-   bytes to the vault-relative svgs[].path. Save modified_content after all
-   linked attachments have been written. Use fixed_content after linting alone.
+Make sure the Obsidian Markdown Lint MCP server is connected and you can read
+the vault. If the tools are unavailable, report the connection problem.
 
-To edit a rendered diagram, read the SVG and pass it to extract_mermaid_from_svg.
-Replace the image link with its returned mermaid_block, edit it, and render again.
+1. Read the requested note and perform the operations the user asked for.
+   Write changes only when the user requests them.
+2. For linting, call `lint_markdown` with the note as `content`. If the vault
+   has `.markdownlint.json`, pass its parsed object as `config`. Report the
+   findings and use `fixed_content` for subsequent requested steps or a lint-only save.
+3. For validation, read `type` from the current front matter and load
+   `.schemas/{type}.json` from the vault. Call `validate_front_matter` with the
+   Markdown as `content` and the parsed schema as `schema`. Report a missing
+   type, missing schema, or validation errors.
+4. For Mermaid export, call `render_mermaid_diagrams` with the current Markdown
+   as `content`, `attachments_dir` set to `attachments`, and `document_title`
+   set to the note title or filename stem. Pass `mermaid_theme` as `theme` and
+   `mermaid_background` as `background` when those front matter keys are present.
+   Report tool errors and any failed blocks listed in `errors`.
+5. When saving a render, base64-decode each `svgs[].data` and verify its byte
+   count against `svgs[].byte_length`. Write it to `svgs[].path` relative to the
+   vault root. Save `modified_content` only after all returned attachments are written.
+
+To edit a rendered diagram, read the SVG and pass it as `svg_content` to
+`extract_mermaid_from_svg`. Use the returned `mermaid_block` to restore the
+Mermaid source in place of the image link, then edit or render again as requested.
 ````
+
+For Claude Code, add this line to `CLAUDE.md` next to `AGENTS.md` if your session does not load
+`AGENTS.md` directly. If `CLAUDE.md` already exists, keep its contents and add the import.
+[Claude Code project instructions](https://code.claude.com/docs/en/memory#share-one-file-with-other-coding-tools)
+
+```markdown
+@AGENTS.md
+```
 
 The render tool accepts `default`, `dark`, `neutral`, or `forest` for `theme` and a CSS color
 or `transparent` for `background`. It defaults to the default theme and a white background.
@@ -167,11 +185,11 @@ one diagram renders successfully.
 
 ## Front matter schemas
 
-The repository includes seven ready-to-use schemas. You can validate any note type by passing your own JSON Schema Draft 7 object to `validate_front_matter`. For example, if you follow the vault layout above, save `.schemas/research-log.json` for notes with `type: research-log` and have your client pass that schema to the tool.
+Use the seven bundled schemas as a starting point. Adapt them or create your own JSON Schema Draft 7 files to match the notes in your vault. For example, save `.schemas/research-log.json` for notes with `type: research-log`, then configure your MCP client to pass that schema to `validate_front_matter`.
 
-The table lists the bundled schemas.
+`validate_front_matter` uses the schema object the client supplies. The `.schemas/{type}.json` layout is a convention your client can use to select the file.
 
-| Type | Extra required fields |
+| Bundled note type | Extra required fields |
 |---|---|
 | `article` | core only |
 | `how-to` | core only |
