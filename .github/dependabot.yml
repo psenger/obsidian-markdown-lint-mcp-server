@@ -1,6 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: cargo
+    assignees:
+      - psenger
     directory: "/"
     schedule:
       interval: monthly
@@ -9,10 +11,14 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
   - package-ecosystem: docker
+    assignees:
+      - psenger
     directory: "/"
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
+    assignees:
+      - psenger
     directory: "/"
     schedule:
       interval: weekly
