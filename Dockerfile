@@ -12,7 +12,7 @@ RUN --network=none \
     cargo build --frozen --release \
  && install -m 0755 target/release/obsidian-markdown-lint-mcp-server /usr/local/bin/
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 COPY --from=build /usr/local/bin/obsidian-markdown-lint-mcp-server /usr/local/bin/
 ENV MCP_BIND_ADDRESS=0.0.0.0
 USER 65532:65532
