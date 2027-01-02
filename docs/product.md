@@ -2,8 +2,8 @@
 
 **Codename:** cuddly-coral
 **Author:** Philip A Senger
-**Status:** Rust port complete on `main` (unreleased post-`0.2.0`)
-**Version:** 0.2.0 (`Cargo.toml`)
+**Status:** Released (`0.3.0` — Rust + Pelago)
+**Version:** 0.3.0 (`Cargo.toml`)
 
 ---
 
