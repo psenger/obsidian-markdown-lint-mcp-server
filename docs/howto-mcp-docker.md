@@ -138,4 +138,4 @@ Tools receive content from the client and return results over stdin and stdout.
 - For HTTP, check `docker compose logs obsidian-markdown-lint-mcp-http` and confirm your client
   URLs use the published host port and end in `/mcp`.
 
-See the [README](../README.md) for native installation and the [contribution guide](../CONTRIBUTING.md#publishing-the-docker-image) for multi-architecture releases.
+See the [README](../README.md) for native installation and the [Docker publishing runbook](releasing-and-docker-publish.md#publishing-the-docker-image) for multi-architecture releases.

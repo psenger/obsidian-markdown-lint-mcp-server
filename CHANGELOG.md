@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **docs**: Modernized `README.md`, `CONTRIBUTING.md`, and `docs/` with progressive disclosure (`docs/vault-setup.md`, `docs/releasing-and-docker-publish.md`), added Dark Mode Neon visual assets in `docs/assets/` (SVG + PNG pairs), and refreshed GitHub description and topics for the Rust server. ([#75](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/75))
 - **mermaid**: Switched to Pelago for SVG layouts closer to Obsidian, including Venn overlaps and Event modeling labels. Existing SVG attachments still support Mermaid source recovery. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **runtime**: Ported the MCP server, tools, and test suites to Rust. The Docker image builds a native executable and renders Mermaid directly. Cargo now manages build dependencies, CI, and releases. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
 - **docker**: Compose and the repository's Claude Code configuration now use one shared HTTP server by default. Set `OBSIDIAN_MCP_HTTP_PORT` to choose a different loopback port. ([#65](https://github.com/psenger/obsidian-markdown-lint-mcp-server/issues/65))
