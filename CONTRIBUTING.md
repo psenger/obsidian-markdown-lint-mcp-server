@@ -76,6 +76,7 @@ The active `default-branch-protection` ruleset on `main` enforces:
 - **Pull request required** with **1 approving review**.
 - **Stale approvals dismissed** when new commits are pushed.
 - **Extra approval required for unattributed changes.**
+- **Required status checks:** `audit`, `test`, and `docker` (GitHub Actions) must pass before merging.
 - **Delete branch on merge** is enabled at the repository level.
 
 Repository settings allow merge, squash, and rebase, and this project standardizes on **squash-merge** so each PR becomes one commit on `main`.
@@ -85,8 +86,6 @@ Repository settings allow merge, squash, and rebase, and this project standardiz
   ```bash
   gh pr merge <n> --squash --admin --delete-branch
   ```
-
-*(Note: CI status checks are not separately hard-required inside the ruleset object itself, but maintainers treat green `audit`, `test`, and `docker` jobs as mandatory before merging.)*
 
 ## Agentic SDLC practices
 
