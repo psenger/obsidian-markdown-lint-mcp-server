@@ -139,7 +139,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch rules, coverage gates (95% lin
 | --- | --- |
 | [Vault setup & configuration](docs/vault-setup.md) | Vault layout, starter schemas, client workflow snippet, Mermaid attachments, engine notes |
 | [Docker guide](docs/howto-mcp-docker.md) | Shared HTTP, containerized stdio, read-only flags, and troubleshooting |
-| [Product requirements & tool reference](docs/PRD.md) | Complete MCP tool inputs/outputs, architecture decisions, and constraints |
+| [Product requirements & tool reference](docs/product.md) | Complete MCP tool inputs/outputs, architecture decisions, and constraints |
 | [Mermaid renderer evaluation](docs/mermaid-renderers.md) | Why Pelago was selected, Obsidian fidelity comparisons, and latency results |
 | [Releasing & Docker publishing](docs/releasing-and-docker-publish.md) | Release checklist, multi-arch GHCR/Docker Hub builds, and Mermaid benchmark |
 | [Contributing](CONTRIBUTING.md) | Contributor & AI agent workflow, branch rules, CI gates, and Definition of Done |
