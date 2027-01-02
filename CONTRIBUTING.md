@@ -44,6 +44,18 @@ Install Docker for container builds and authenticate `gh` when working with issu
 5. **Update docs & changelog:** Update [`CHANGELOG.md`](CHANGELOG.md) under `## [Unreleased]` (`### Added` / `### Changed` / `### Fixed` / `### Security`) and any affected docs in `docs/` or `README.md`.
 6. **Commit and open a PR** against `main` using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), linking the issue with `Closes #N`.
 
+```mermaid
+flowchart LR
+  Issue["Issue (bug / feature)"] --> Branch["Branch from main<br/>feature/ or fix/"]
+  Branch --> Impl["Implement<br/>(bug: failing test first)"]
+  Impl --> Gates["Local gates<br/>fmt, clippy, test, audit"]
+  Gates --> PR["Open PR (Closes #N)<br/>+ CHANGELOG.md"]
+  PR --> CI["CI green +<br/>maintainer approval"]
+  CI --> Merge["Squash-merge to main<br/>(auto-delete branch)"]
+```
+
+*(This repository does not currently define `.github/CODEOWNERS`; maintainer review is the approval gate.)*
+
 ## Branching, commits, and pull requests
 
 | Item | Format | Example |
@@ -88,10 +100,12 @@ AI coding agents working in this repository should:
 
 ## Specs, artifacts, and documentation
 
-- Keep root docs concise and scannable (`README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`).
-- Put detailed guides, runbooks, architecture decisions, and evaluations in [`docs/`](docs/) (progressive disclosure).
-- Store visual branding assets in [`docs/assets/`](docs/assets/) as paired `.svg` and `.png` files; keep PNGs under 1 MB (GitHub social preview must be `1280×640`).
-- Snapshot inputs and expected outputs live under `test-obsidian-vault/`.
+- **Layout and naming:** Keep root docs concise (`README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `SECURITY.md`, `CHANGELOG.md`). Put detailed guides, specs, runbooks, and evaluations in [`docs/`](docs/) using lowercase `kebab-case.md` (for example, `docs/product.md`, `docs/vault-setup.md`, `docs/releasing-and-docker-publish.md`).
+- **Lifecycle states:** Track proposals and plans as GitHub issues before implementation (`draft → approved → implemented → archived`). Update `docs/product.md` when product scope or tool contracts change, and archive or remove obsolete docs rather than leaving conflicting versions around.
+- **Visual assets:** Store branding assets in [`docs/assets/`](docs/assets/) as paired `.svg` and `.png` files; keep PNGs under 1 MB (GitHub social preview must be `1280×640`).
+- **Committed vs. gitignored artifacts:**
+  - *Committed:* `docs/`, `docs/assets/`, `.schemas/*.json`, `.mcp.json`, `test-obsidian-vault/original/`, `test-obsidian-vault/expected/`, `test-obsidian-vault/attachments/expected/`, and shared `.obsidian/` settings (`app.json`, `appearance.json`, `core-plugins.json`).
+  - *Gitignored (see [`.gitignore`](.gitignore)):* `/target/`, `coverage/`, `.env`, `.env.*`, `.claude/settings.local.json`, `test-obsidian-vault/.obsidian/workspace*.json`, and fresh Mermaid gallery renders (`/test-obsidian-vault/mermaid/**/generated.svg`, `/test-obsidian-vault/mermaid/**/generated/`).
 
 ## Testing and quality gates
 
