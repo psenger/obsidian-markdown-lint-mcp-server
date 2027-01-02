@@ -30,8 +30,12 @@ Expect an acknowledgement within a few days, and a fix or mitigation as quickly 
 - GitHub Actions are pinned to full commit SHAs. The [CI workflow](./.github/workflows/ci.yml)
   uses a read-only repository token and sets `persist-credentials: false` for checkout.
 - CI audits the application lockfile against the RustSec advisory database with a fixed
-  version of `cargo-audit` before running Cargo tests or building the Docker image. The audit
-  covers known Rust crate advisories.
+  version of `cargo-audit` and enforces dependency license, ban, source, and advisory policies
+  with a fixed version of `cargo-deny` ([`deny.toml`](./deny.toml)) before running Cargo tests
+  or building the Docker image.
+- Tagged releases (`v*`) run the [release supply-chain workflow](./.github/workflows/release.yml)
+  to generate a CycloneDX SBOM and emit GitHub Artifact Attestations for both build provenance
+  and the SBOM.
 - The [Dockerfile](./Dockerfile) pins both official base images to multi-platform digests.
   It downloads locked Cargo dependencies before compiling the binary in a build step with
   networking disabled.
