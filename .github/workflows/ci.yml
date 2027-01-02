@@ -18,6 +18,8 @@ jobs:
           persist-credentials: false
       - run: cargo install cargo-audit --version '=0.22.2' --locked
       - run: cargo audit
+      - run: cargo install cargo-deny --version '=0.22.3' --locked
+      - run: cargo deny check
 
   test:
     needs: audit
