@@ -166,18 +166,18 @@
     </text>
 
     <!-- Feature pills -->
-    <g transform="translate(124, 468)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15" font-weight="600">
-      <rect x="0" y="0" width="132" height="38" rx="10" fill="#0D1117" stroke="#38BDF8" stroke-opacity="0.7" stroke-width="1.25"/>
-      <text x="66" y="24" text-anchor="middle" fill="#38BDF8">rumdl lint</text>
+    <g transform="translate(124, 468)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="600">
+      <rect x="0" y="0" width="166" height="38" rx="10" fill="#0D1117" stroke="#38BDF8" stroke-opacity="0.75" stroke-width="1.25"/>
+      <text x="83" y="24" text-anchor="middle" fill="#38BDF8">Markdown Linting</text>
 
-      <rect x="148" y="0" width="174" height="38" rx="10" fill="#0D1117" stroke="#10B981" stroke-opacity="0.7" stroke-width="1.25"/>
-      <text x="235" y="24" text-anchor="middle" fill="#10B981">JSON Schema v7</text>
+      <rect x="178" y="0" width="218" height="38" rx="10" fill="#0D1117" stroke="#10B981" stroke-opacity="0.75" stroke-width="1.25"/>
+      <text x="287" y="24" text-anchor="middle" fill="#10B981">Front Matter Validation</text>
 
-      <rect x="338" y="0" width="148" height="38" rx="10" fill="#0D1117" stroke="#A855F7" stroke-opacity="0.7" stroke-width="1.25"/>
-      <text x="412" y="24" text-anchor="middle" fill="#A855F7">Pelago SVG</text>
+      <rect x="408" y="0" width="148" height="38" rx="10" fill="#0D1117" stroke="#A855F7" stroke-opacity="0.75" stroke-width="1.25"/>
+      <text x="482" y="24" text-anchor="middle" fill="#A855F7">Mermaid to SVG</text>
 
-      <rect x="502" y="0" width="166" height="38" rx="10" fill="#0D1117" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.25"/>
-      <text x="585" y="24" text-anchor="middle" fill="#F8FAFC">stdio &amp; HTTP</text>
+      <rect x="568" y="0" width="184" height="38" rx="10" fill="#0D1117" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.25"/>
+      <text x="660" y="24" text-anchor="middle" fill="#F8FAFC">Round-Trip Editing</text>
     </g>
 
     <!-- Minimal geometric prism/node emblem on right (abstract diamond crystal, NOT a brain) -->
