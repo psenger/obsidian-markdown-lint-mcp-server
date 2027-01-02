@@ -2,8 +2,8 @@
 
 **Codename:** cuddly-coral
 **Author:** Philip A Senger
-**Status:** In Development
-**Version:** 0.2.0
+**Status:** Rust port complete on `main` (unreleased post-`0.2.0`)
+**Version:** 0.2.0 (`Cargo.toml`)
 
 ---
 
@@ -201,13 +201,14 @@ Schemas are passed as tool arguments per call (Option A). This keeps the server 
 
 ### Vault instructions
 
-Keep shared vault guidance in `AGENTS.md`. Claude Code can load that same file directly or import it from `CLAUDE.md`. The client decides which tools to call and in what order. [Shared vault instructions](../README.md#shared-vault-instructions)
+Keep optional shared vault guidance in `AGENTS.md` inside your Obsidian vault. Claude Code can load that same file directly or import it from `CLAUDE.md` with `@AGENTS.md`. The client decides which tools to call and in what order. See [Vault setup and client instructions](vault-setup.md#client-workflow-instructions-optional).
 
 ### MCP registration
 
 The shared Docker service listens at `http://127.0.0.1:3000/mcp` by default. For stdio, set the
 client's launch command to the native executable or Docker command. See the
-[installation and registration instructions](../README.md#quick-start).
+[installation and registration instructions](../README.md#quick-start) and the
+[Docker guide](howto-mcp-docker.md).
 
 ---
 
@@ -239,6 +240,8 @@ client's launch command to the native executable or Docker command. See the
 ---
 
 ## Verification Checklist
+
+Automated coverage for these behaviors lives in `tests/evals.rs`, `tests/snapshots.rs`, `tests/mermaid_gallery.rs`, and `tests/transports.rs`. Manual smoke checks before a release:
 
 - [ ] `docker compose up -d --build obsidian-markdown-lint-mcp-http` starts the shared listener on port 3000
 - [ ] `lint_markdown` with deliberate errors returns populated `errors` array and corrected `fixed_content`

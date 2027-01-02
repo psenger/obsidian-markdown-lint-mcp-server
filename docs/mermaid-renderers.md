@@ -51,4 +51,4 @@ Native release builds of Pelago (`07567f6`) and Merman (`8269239`) were timed on
 
 Pelago was faster in four of the five warm cases. The large sequence fixture took about 38% longer. Fresh-process timings used 10 launches per server. The first run had startup p95 outliers of 1,543 ms for Merman and 1,083 ms for Pelago. The cause is unverified.
 
-These timings compare two Rust renderers. The former TypeScript server and the full Obsidian workflow over Docker HTTP remain unmeasured. [Run the benchmark locally](../CONTRIBUTING.md#mermaid-benchmark).
+These timings compare two Rust renderers. Full end-to-end Obsidian workflow timings over Docker HTTP remain unmeasured. [Run the benchmark locally](releasing-and-docker-publish.md#mermaid-benchmark).
